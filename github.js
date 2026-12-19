@@ -601,13 +601,13 @@
   }
   const absoluteDates = () => {
     for (const time of document.querySelectorAll("relative-time:is(:not([format]), [format='auto'], [format='relative'], [data-ujc-text])")) {
-      const date = new Date(time.getAttribute("datetime"))
+      const date = new Date(Date.parse(time.getAttribute("datetime")))
       const age = Date.now() - date
       const row = time.closest(".react-directory-commit-age")
       if (!(age >= 1.5 * 864e5 || (row && !Number.isNaN(age)))) continue
       if (row) heat(time, age)
       const text = STAMP.format(date)
-      if (time.getAttribute("data-ujc-text") === text) continue
+      if (time.getAttribute("data-ujc-text") === text && time.getAttribute("format") === DATE.format) continue
       for (const [name, value] of Object.entries(DATE)) time.setAttribute(name, value)
       if (!time.hasAttribute("data-ujc-text")) time.style.setProperty("--ujc-size", getComputedStyle(time).fontSize)
       time.setAttribute("data-ujc-text", text)
