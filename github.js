@@ -547,8 +547,16 @@
       fit(title, cover)
     }
   }
+  const textTop = (node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getClientRects()[0]?.top
+  }
   const fit = (title, cover) => {
     const [text, prefix] = titleText(title)
+    const [coverText] = titleText(cover)
+    const dy = text && coverText && textTop(text) - textTop(coverText)
+    if (dy) cover.style.setProperty("margin-top", `${parseFloat(cover.style.marginTop) + dy}px`)
     const labels = [...cover.querySelectorAll("[data-ujc-type]")]
     if (!prefix || !labels.length) return
     const range = document.createRange()
