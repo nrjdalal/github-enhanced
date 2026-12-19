@@ -355,11 +355,11 @@ a[data-ujc-type=""]:hover {
   display: none !important;
 }
 
-relative-time[data-ujc-text] {
-  font-size: 0 !important;
+relative-time[data-ujc-text]:not(:defined) {
+  font-size: 0;
 }
 
-relative-time[data-ujc-text]::before {
+relative-time[data-ujc-text]:not(:defined)::before {
   content: attr(data-ujc-text);
   font-size: var(--ujc-size);
 }

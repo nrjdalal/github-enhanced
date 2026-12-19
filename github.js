@@ -276,7 +276,7 @@
       const root = find()
       if (!root || !ready(root) || document.querySelector(`[data-ujc-cache='${key}']`)) continue
       const copy = root.cloneNode(true)
-      const shown = [...root.querySelectorAll("relative-time")].map((el) => el.getAttribute("data-ujc-text") || el.shadowRoot?.textContent || el.textContent)
+      const shown = [...root.querySelectorAll("relative-time")].map((el) => el.shadowRoot?.textContent || el.textContent)
       copy.querySelectorAll("relative-time").forEach((el, i) => el.replaceWith(shown[i]))
       if (copy.innerHTML.length > 2e5) continue
       try {
@@ -586,7 +586,10 @@
     }
   }
 
-  const STAMP = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const SHOWN = { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" }
+  // en-AE writes "01 Sep 26, 17:30"; en-GB and most others write "Sept"
+  const DATE = { ...SHOWN, format: "datetime", weekday: "", prefix: "", lang: "en-AE", "hour-cycle": "h23" }
+  const STAMP = new Intl.DateTimeFormat(DATE.lang, { ...SHOWN, hourCycle: "h23" })
   const MONTH = 30 * 864e5
   // Age colors from Refined GitHub's file-age-color, see CREDITS.md
   const heat = (time, age) => {
@@ -597,18 +600,17 @@
     time.style.setProperty("--ujc-heat", `${step === 10 ? 0 : (11 - step) * 10}%`)
   }
   const absoluteDates = () => {
-    for (const time of document.querySelectorAll("relative-time:is(:not([format]), [format='auto'], [format='relative'])")) {
+    for (const time of document.querySelectorAll("relative-time:is(:not([format]), [format='auto'], [format='relative'], [data-ujc-text])")) {
       const date = new Date(time.getAttribute("datetime"))
       const age = Date.now() - date
       const row = time.closest(".react-directory-commit-age")
-      if (!(age >= 1.5 * 864e5 || (row && !Number.isNaN(age)))) {
-        time.removeAttribute("data-ujc-text")
-        continue
-      }
-      if (!time.hasAttribute("data-ujc-text")) time.style.setProperty("--ujc-size", getComputedStyle(time).fontSize)
-      const { day, month, year, hour, minute } = Object.fromEntries(STAMP.formatToParts(date).map(({ type, value }) => [type, value]))
-      time.setAttribute("data-ujc-text", `${day} ${month} ${year}, ${hour}:${minute}`)
+      if (!(age >= 1.5 * 864e5 || (row && !Number.isNaN(age)))) continue
       if (row) heat(time, age)
+      const text = STAMP.format(date)
+      if (time.getAttribute("data-ujc-text") === text) continue
+      for (const [name, value] of Object.entries(DATE)) time.setAttribute(name, value)
+      if (!time.hasAttribute("data-ujc-text")) time.style.setProperty("--ujc-size", getComputedStyle(time).fontSize)
+      time.setAttribute("data-ujc-text", text)
     }
   }
 
