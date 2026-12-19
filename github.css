@@ -284,7 +284,7 @@ html[data-ujc-shown] .news > include-fragment {
   vertical-align: 1px;
 }
 
-h1 [data-ujc-type] {
+:is(h1, [data-ujc-cover]:is(.markdown-title, [class*="markdownTitle__"])) [data-ujc-type] {
   font-size: 0.5em;
   line-height: 1.5;
   vertical-align: 0.3em;
