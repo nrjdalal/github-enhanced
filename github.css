@@ -364,6 +364,10 @@ relative-time[data-ujc-text]:not(:defined)::before {
   font-size: var(--ujc-size);
 }
 
+relative-time[data-ujc-heat] {
+  color: color-mix(in srgb, #c24e00 var(--ujc-heat), var(--fgColor-muted)) !important;
+}
+
 [data-ujc-copy] {
   margin-left: 8px;
   padding: 6px;
