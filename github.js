@@ -509,6 +509,7 @@
     "h4:has(a[href*='/commit/'], a[href*='/commits/'], a[href*='/changes/'])",
     "h3:has(> a[data-testid='listitem-title-link'][href*='/pull/'])",
     "h1 > .markdown-title",
+    "h1:is([class*='prc-Heading-Heading'], [class*='inlineTitle__']) > [class*='markdownTitle__']",
   ].join(", ")
   const covers = new Map()
   let anchors = 0
