@@ -38,9 +38,9 @@ The "had recent pushes" banner with its Compare & pull request button shows only
 
 ### Dates
 
-A time from the last 36 hours stays relative, such as "just now", "3 minutes ago" or "yesterday". An older one shows its date and time in your time zone, such as "Oct 22, 4:27 AM", with the year when it is not this year. Hovering still shows the full date. Durations, such as a workflow run's "3m 20s", stay as they are.
+A time from the last 36 hours stays relative, such as "just now", "3 minutes ago" or "yesterday". An older one shows its date and time in your time zone, such as "01 Dec 25, 17:30". In a repository's file list every time shows its date and time, colored by age: orange when new, fading to gray over about three weeks, and dimmed after 4 and 12 months. The colors are those of [Refined GitHub](https://github.com/refined-github/refined-github) ([credits](CREDITS.md)). Hovering still shows the full date. Durations, such as a workflow run's "3m 20s", stay as they are.
 
-<img src="assets/dates.png" alt="Commit list where the newest commits read yesterday and older ones show a date and time, such as Oct 24, 8:30 AM" width="640">
+<img src="assets/dates.png" alt="Commit list where the newest commits read yesterday and older ones show a date and time, such as 18 Dec 26, 15:22" width="640">
 
 ### Commit types
 

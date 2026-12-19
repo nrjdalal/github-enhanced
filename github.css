@@ -355,13 +355,17 @@ a[data-ujc-type=""]:hover {
   display: none !important;
 }
 
-relative-time[data-ujc-text]:not(:defined) {
-  font-size: 0;
+relative-time[data-ujc-text] {
+  font-size: 0 !important;
 }
 
-relative-time[data-ujc-text]:not(:defined)::before {
+relative-time[data-ujc-text]::before {
   content: attr(data-ujc-text);
   font-size: var(--ujc-size);
+}
+
+relative-time[data-ujc-heat] {
+  color: color-mix(in srgb, #c24e00 var(--ujc-heat), var(--fgColor-muted)) !important;
 }
 
 [data-ujc-copy] {
