@@ -30,6 +30,7 @@ test.each([
   [2 * DAY, "2 days ago"],
   [6 * DAY + 23 * HOUR, "6 days ago"],
   [7 * DAY, "1 week ago"],
+  [8 * DAY - MINUTE, "1 week ago"],
 ])("an age of %i ms reads %s, also in a file list", (age, text) => {
   for (const wrap of [undefined, fileList]) {
     const time = timeOf(age, wrap)
