@@ -94,10 +94,6 @@ ul.ActionListWrap:has(> li[data-item-id="home"]):has(> li[data-item-id="feed"]) 
   display: none !important;
 }
 
-[data-ujc-avatar] {
-  display: flex;
-  flex-shrink: 0;
-}
 
 header a[href="/"]:has(> svg.octicon-mark-github) {
   margin-left: 0;

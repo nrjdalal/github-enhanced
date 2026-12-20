@@ -15,7 +15,7 @@ const load = (body) => {
   const ticks = []
   window.setInterval = (tick) => ticks.push(tick)
   new Function(`with (this) {\n${source}\n}`).call(window)
-  return { document: window.document, tick: () => ticks.forEach((tick) => tick()) }
+  return { window, document: window.document, tick: () => ticks.forEach((tick) => tick()) }
 }
 const iso = (age) => new Date(Date.now() - age).toISOString()
 const timeOf = (age, wrap = (time) => time) => load(wrap(`<relative-time datetime="${iso(age)}"></relative-time>`)).document.querySelector("relative-time")
@@ -60,25 +60,47 @@ test("a future time is left to GitHub", () => {
 })
 
 const MENU = '<header><button aria-label="Open user menu"><img class="avatar" alt="@octocat"></button></header>'
-const SIDEBAR = '<aside><img class="avatar" alt="@some-org"><select-panel id="switch_dashboard_context_left"></select-panel></aside>'
+const PANEL = '<select-panel id="switch_dashboard_context_left"><button><svg class="switch"></svg></button><dialog><ul><li><img class="avatar" alt="@some-org"></li></ul></dialog></select-panel>'
+const sidebar = (inner) => `<aside><div>${inner}<span class="name">octocat</span>${PANEL}</div></aside>`
+const SHAPES = {
+  bare: sidebar('<img class="avatar" alt="@some-org">'),
+  "in a button": sidebar('<button><img class="avatar" alt="@some-org"></button>'),
+  "in a link": sidebar('<a href="/some-org"><img class="avatar" alt="@some-org"></a>'),
+  "without the avatar class": sidebar('<img data-component="Avatar" alt="">'),
+  "inside the switcher's own button": '<aside><select-panel id="switch_dashboard_context_left"><button><img alt="@some-org"><span class="name">octocat</span></button></select-panel></aside>',
+}
 
-const click = (document, selector) => {
-  let href
+// Clicks the element and reports where the script went and whether GitHub still got the click
+const click = (body, selector) => {
+  const { window, document } = load(body)
+  const result = { went: undefined, reached: false }
+  window.location.assign = (url) => (result.went = url)
   document.addEventListener("click", (event) => {
-    href = event.target.closest("a")?.getAttribute("href")
+    result.reached = true
     event.preventDefault()
   })
   document.querySelector(selector).click()
-  return href
+  return result
 }
 
-test("the sidebar avatar links to the signed-in account's repositories", () => {
-  const { document } = load(MENU + SIDEBAR)
-  expect(click(document, "aside img")).toBe("/octocat?tab=repositories")
+test.each(Object.entries(SHAPES))("a click on the sidebar avatar %s goes to the repositories tab", (_, body) => {
+  expect(click(MENU + body, "aside img")).toEqual({ went: "/octocat?tab=repositories", reached: false })
 })
 
-test("the top-right menu is unchanged", () => {
-  const { document } = load(MENU + SIDEBAR)
-  expect(document.querySelector("header").outerHTML).toBe(MENU)
-  expect(click(document, "header img")).toBeUndefined()
+test.each([
+  ["the account name", "aside .name"],
+  ["the switch button", "aside select-panel button"],
+  ["an account in the switcher's menu", "aside li img"],
+  ["the top-right menu", "header img"],
+])("a click on %s is left to GitHub", (_, selector) => {
+  expect(click(MENU + SHAPES.bare, selector)).toEqual({ went: undefined, reached: true })
+})
+
+test("an avatar re-rendered after load still works", () => {
+  const { window, document } = load(SHAPES.bare)
+  let went
+  window.location.assign = (url) => (went = url)
+  document.body.innerHTML = SHAPES["in a button"]
+  document.querySelector("aside img").click()
+  expect(went).toBe("/octocat?tab=repositories")
 })
