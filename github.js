@@ -184,6 +184,8 @@
   const repoRows = (el) => [...el.querySelectorAll("li[data-component='ActionList.Item']")].filter((li) => li.querySelector(":scope > a[href]"))
   const reactRoot = (name) => document.querySelector(`react-partial[partial-name='${name}'] [data-target='react-partial.reactRoot']`)
   const CACHE = "ujc-dashboard-"
+  // github.com's home page is / or, where it redirects there, /feed
+  const home = () => location.pathname === "/" || location.pathname === "/feed"
   const login = () => document.querySelector("meta[name='user-login']")?.content
   const cached = (key) => {
     try {
@@ -266,7 +268,7 @@
   }
 
   const snapshot = () => {
-    if (location.pathname !== "/") return
+    if (!home()) return
     const user = login()
     for (const [key, find, ready] of REGIONS) {
       if (!user) {
@@ -647,7 +649,7 @@
   )
 
   const apply = () => {
-    if (location.pathname === "/") {
+    if (home()) {
       sections()
       dashboard()
     }
@@ -711,7 +713,7 @@
     schedule()
   }
 
-  if (location.pathname === "/") addEventListener("load", () => requestIdleCallback(cacheAvatars))
+  if (home()) addEventListener("load", () => requestIdleCallback(cacheAvatars))
   document.addEventListener("github-enhanced:config", () => {
     config = JSON.parse(localStorage.getItem(CONFIG) ?? "{}")
     repoTabs()

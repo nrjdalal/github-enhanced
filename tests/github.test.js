@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Window } from "happy-dom"
 
 const source = await Bun.file(new URL("../github.js", import.meta.url)).text()
@@ -8,8 +8,10 @@ const DAY = 24 * HOUR
 const STAMP = new Intl.DateTimeFormat("en-AE", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 
 // Runs the content script on a page holding this body, as github.com's home page does
-const load = (body) => {
-  const window = new Window({ url: "https://github.com/" })
+const load = (body, { path = "/", storage = {}, idle } = {}) => {
+  const window = new Window({ url: `https://github.com${path}` })
+  for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, JSON.stringify(value))
+  window.requestIdleCallback = idle ?? (() => {})
   window.document.head.innerHTML = '<meta name="user-login" content="octocat">'
   window.document.body.innerHTML = body
   const ticks = []
@@ -117,4 +119,33 @@ test.each(["ctrlKey", "metaKey", "shiftKey"])("a click with %s opens the reposit
 
 test("a click with Alt is left to the browser", () => {
   expect(click(SHAPES.bare, ".row img", { altKey: true })).toEqual({ went: undefined, reached: true })
+})
+
+const CONFIG = { "github-enhanced-config": { sidebar: { pullRequests: ["octocat/hello"], allRepositories: ["octocat"] } } }
+const partial = (name, inner = "") => `<react-partial partial-name="${name}"><div data-target="react-partial.reactRoot">${inner}</div></react-partial>`
+
+describe.each(["/", "/feed"])("on %s", (path) => {
+  test("the Pull Requests and All Repositories sections render", () => {
+    const { document } = load(partial("dashboard-repositories"), { path, storage: CONFIG })
+    expect([...document.querySelectorAll("[data-ujc-sections] h2")].map((head) => head.textContent)).toEqual(["Pull Requests", "All Repositories"])
+  })
+
+  test("the last visit's dashboard shows until GitHub's loads", () => {
+    const storage = { "ujc-dashboard-lists": { login: "octocat", savedAt: Date.now(), html: '<ul><li><a href="/x">x</a></li></ul>' } }
+    const { document } = load(partial("dashboard-lists"), { path, storage })
+    expect(document.querySelector("[data-ujc-cache='lists'] a").getAttribute("href")).toBe("/x")
+  })
+
+  test("the dashboard is saved on leaving", () => {
+    const { window } = load(partial("dashboard-lists", '<ul><li><a href="/x">x</a></li></ul>'), { path })
+    window.dispatchEvent(new window.Event("pagehide"))
+    expect(JSON.parse(window.localStorage.getItem("ujc-dashboard-lists")).html).toContain('href="/x"')
+  })
+
+  test("the sidebar's avatars are cached after load", () => {
+    let queued = 0
+    const { window } = load("", { path, idle: () => queued++ })
+    window.dispatchEvent(new window.Event("load"))
+    expect(queued).toBe(1)
+  })
 })
