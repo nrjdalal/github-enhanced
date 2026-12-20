@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Window } from "happy-dom"
 
 const source = await Bun.file(new URL("../github.js", import.meta.url)).text()
@@ -8,14 +8,16 @@ const DAY = 24 * HOUR
 const STAMP = new Intl.DateTimeFormat("en-AE", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 
 // Runs the content script on a page holding this body, as github.com's home page does
-const load = (body) => {
-  const window = new Window({ url: "https://github.com/" })
+const load = (body, { path = "/", storage = {}, idle } = {}) => {
+  const window = new Window({ url: `https://github.com${path}` })
+  for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, JSON.stringify(value))
+  window.requestIdleCallback = idle ?? (() => {})
   window.document.head.innerHTML = '<meta name="user-login" content="octocat">'
   window.document.body.innerHTML = body
   const ticks = []
   window.setInterval = (tick) => ticks.push(tick)
   new Function(`with (this) {\n${source}\n}`).call(window)
-  return { document: window.document, tick: () => ticks.forEach((tick) => tick()) }
+  return { window, document: window.document, tick: () => ticks.forEach((tick) => tick()) }
 }
 const iso = (age) => new Date(Date.now() - age).toISOString()
 const timeOf = (age, wrap = (time) => time) => load(wrap(`<relative-time datetime="${iso(age)}"></relative-time>`)).document.querySelector("relative-time")
@@ -60,25 +62,90 @@ test("a future time is left to GitHub", () => {
 })
 
 const MENU = '<header><button aria-label="Open user menu"><img class="avatar" alt="@octocat"></button></header>'
-const SIDEBAR = '<aside><img class="avatar" alt="@some-org"><select-panel id="switch_dashboard_context_left"></select-panel></aside>'
-
-const click = (document, selector) => {
-  let href
-  document.addEventListener("click", (event) => {
-    href = event.target.closest("a")?.getAttribute("href")
-    event.preventDefault()
-  })
-  document.querySelector(selector).click()
-  return href
+// The home page's account row as GitHub renders it, cut down to what the script reads
+const PANEL =
+  '<select-panel id="switch_dashboard_context_left_column"><dialog-helper><button id="switch_dashboard_context_left_column-button"><svg></svg></button><dialog><ul role="listbox"><li role="none"><a href="/" role="option"><img class="context-switcher-avatar avatar" alt=""></a></li></ul></dialog></dialog-helper></select-panel>'
+const sidebar = (inner) => `<aside><div class="row">${inner}<div><div><span class="name">octocat</span></div>${PANEL}</div></div><div class="nearby"><img class="avatar" alt="@someone"></div></aside>`
+const SHAPES = {
+  bare: sidebar('<img class="avatar circle" alt="@some-org">'),
+  "in a button": sidebar('<button><img class="avatar" alt="@some-org"></button>'),
+  "in a link": sidebar('<a href="/some-org"><img class="avatar" alt="@some-org"></a>'),
+  "without the avatar class": sidebar('<img data-component="Avatar" alt="">'),
 }
 
-test("the sidebar avatar links to the signed-in account's repositories", () => {
-  const { document } = load(MENU + SIDEBAR)
-  expect(click(document, "aside img")).toBe("/octocat?tab=repositories")
+// Clicks the element and reports where the script went and whether GitHub still got the click
+const click = (body, selector, keys = {}) => {
+  const { window, document } = load(body)
+  const result = { went: undefined, reached: false }
+  window.location.assign = (url) => (result.went = url)
+  document.addEventListener("click", (event) => {
+    result.reached = true
+    event.preventDefault()
+  })
+  document.querySelector(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, ...keys }))
+  return result
+}
+
+test.each(Object.entries(SHAPES))("a click on the sidebar avatar %s goes to the repositories tab", (_, body) => {
+  expect(click(MENU + body, ".row img")).toEqual({ went: "/octocat?tab=repositories", reached: false })
 })
 
-test("the top-right menu is unchanged", () => {
-  const { document } = load(MENU + SIDEBAR)
-  expect(document.querySelector("header").outerHTML).toBe(MENU)
-  expect(click(document, "header img")).toBeUndefined()
+test.each([
+  ["the account name", "aside .name"],
+  ["the switch button", "aside select-panel button svg"],
+  ["an account in the switcher's menu", "aside li img"],
+  ["the top-right menu", "header img"],
+  ["another avatar near the switcher", ".nearby img"],
+])("a click on %s is left to GitHub", (_, selector) => {
+  expect(click(MENU + SHAPES.bare, selector)).toEqual({ went: undefined, reached: true })
+})
+
+test("an avatar re-rendered after load still works", () => {
+  const { window, document } = load(SHAPES.bare)
+  let went
+  window.location.assign = (url) => (went = url)
+  document.body.innerHTML = SHAPES["in a button"]
+  document.querySelector(".row img").click()
+  expect(went).toBe("/octocat?tab=repositories")
+})
+
+test.each(["ctrlKey", "metaKey", "shiftKey"])("a click with %s opens the repositories tab in a new tab", (key) => {
+  const { window, document } = load(SHAPES.bare)
+  let opened
+  window.open = (...args) => (opened = args)
+  document.querySelector(".row img").dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, [key]: true }))
+  expect(opened).toEqual(["/octocat?tab=repositories", "_blank"])
+})
+
+test("a click with Alt is left to the browser", () => {
+  expect(click(SHAPES.bare, ".row img", { altKey: true })).toEqual({ went: undefined, reached: true })
+})
+
+const CONFIG = { "github-enhanced-config": { sidebar: { pullRequests: ["octocat/hello"], allRepositories: ["octocat"] } } }
+const partial = (name, inner = "") => `<react-partial partial-name="${name}"><div data-target="react-partial.reactRoot">${inner}</div></react-partial>`
+
+describe.each(["/", "/feed"])("on %s", (path) => {
+  test("the Pull Requests and All Repositories sections render", () => {
+    const { document } = load(partial("dashboard-repositories"), { path, storage: CONFIG })
+    expect([...document.querySelectorAll("[data-ujc-sections] h2")].map((head) => head.textContent)).toEqual(["Pull Requests", "All Repositories"])
+  })
+
+  test("the last visit's dashboard shows until GitHub's loads", () => {
+    const storage = { "ujc-dashboard-lists": { login: "octocat", savedAt: Date.now(), html: '<ul><li><a href="/x">x</a></li></ul>' } }
+    const { document } = load(partial("dashboard-lists"), { path, storage })
+    expect(document.querySelector("[data-ujc-cache='lists'] a").getAttribute("href")).toBe("/x")
+  })
+
+  test("the dashboard is saved on leaving", () => {
+    const { window } = load(partial("dashboard-lists", '<ul><li><a href="/x">x</a></li></ul>'), { path })
+    window.dispatchEvent(new window.Event("pagehide"))
+    expect(JSON.parse(window.localStorage.getItem("ujc-dashboard-lists")).html).toContain('href="/x"')
+  })
+
+  test("the sidebar's avatars are cached after load", () => {
+    let queued = 0
+    const { window } = load("", { path, idle: () => queued++ })
+    window.dispatchEvent(new window.Event("load"))
+    expect(queued).toBe(1)
+  })
 })

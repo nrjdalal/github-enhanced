@@ -94,9 +94,8 @@ ul.ActionListWrap:has(> li[data-item-id="home"]):has(> li[data-item-id="feed"]) 
   display: none !important;
 }
 
-[data-ujc-avatar] {
-  display: flex;
-  flex-shrink: 0;
+img.avatar:has(+ div [id^="switch_dashboard_context"]) {
+  cursor: pointer;
 }
 
 header a[href="/"]:has(> svg.octicon-mark-github) {
