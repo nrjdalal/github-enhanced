@@ -94,6 +94,9 @@ ul.ActionListWrap:has(> li[data-item-id="home"]):has(> li[data-item-id="feed"]) 
   display: none !important;
 }
 
+img.avatar:has(+ div [id^="switch_dashboard_context"]) {
+  cursor: pointer;
+}
 
 header a[href="/"]:has(> svg.octicon-mark-github) {
   margin-left: 0;

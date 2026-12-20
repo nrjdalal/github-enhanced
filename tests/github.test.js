@@ -60,18 +60,19 @@ test("a future time is left to GitHub", () => {
 })
 
 const MENU = '<header><button aria-label="Open user menu"><img class="avatar" alt="@octocat"></button></header>'
-const PANEL = '<select-panel id="switch_dashboard_context_left"><button><svg class="switch"></svg></button><dialog><ul><li><img class="avatar" alt="@some-org"></li></ul></dialog></select-panel>'
-const sidebar = (inner) => `<aside><div>${inner}<span class="name">octocat</span>${PANEL}</div></aside>`
+// The home page's account row as GitHub renders it, cut down to what the script reads
+const PANEL =
+  '<select-panel id="switch_dashboard_context_left_column"><dialog-helper><button id="switch_dashboard_context_left_column-button"><svg></svg></button><dialog><ul role="listbox"><li role="none"><a href="/" role="option"><img class="context-switcher-avatar avatar" alt=""></a></li></ul></dialog></dialog-helper></select-panel>'
+const sidebar = (inner) => `<aside><div class="row">${inner}<div><div><span class="name">octocat</span></div>${PANEL}</div></div><div class="nearby"><img class="avatar" alt="@someone"></div></aside>`
 const SHAPES = {
-  bare: sidebar('<img class="avatar" alt="@some-org">'),
+  bare: sidebar('<img class="avatar circle" alt="@some-org">'),
   "in a button": sidebar('<button><img class="avatar" alt="@some-org"></button>'),
   "in a link": sidebar('<a href="/some-org"><img class="avatar" alt="@some-org"></a>'),
   "without the avatar class": sidebar('<img data-component="Avatar" alt="">'),
-  "inside the switcher's own button": '<aside><select-panel id="switch_dashboard_context_left"><button><img alt="@some-org"><span class="name">octocat</span></button></select-panel></aside>',
 }
 
 // Clicks the element and reports where the script went and whether GitHub still got the click
-const click = (body, selector) => {
+const click = (body, selector, keys = {}) => {
   const { window, document } = load(body)
   const result = { went: undefined, reached: false }
   window.location.assign = (url) => (result.went = url)
@@ -79,19 +80,20 @@ const click = (body, selector) => {
     result.reached = true
     event.preventDefault()
   })
-  document.querySelector(selector).click()
+  document.querySelector(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, ...keys }))
   return result
 }
 
 test.each(Object.entries(SHAPES))("a click on the sidebar avatar %s goes to the repositories tab", (_, body) => {
-  expect(click(MENU + body, "aside img")).toEqual({ went: "/octocat?tab=repositories", reached: false })
+  expect(click(MENU + body, ".row img")).toEqual({ went: "/octocat?tab=repositories", reached: false })
 })
 
 test.each([
   ["the account name", "aside .name"],
-  ["the switch button", "aside select-panel button"],
+  ["the switch button", "aside select-panel button svg"],
   ["an account in the switcher's menu", "aside li img"],
   ["the top-right menu", "header img"],
+  ["another avatar near the switcher", ".nearby img"],
 ])("a click on %s is left to GitHub", (_, selector) => {
   expect(click(MENU + SHAPES.bare, selector)).toEqual({ went: undefined, reached: true })
 })
@@ -101,6 +103,18 @@ test("an avatar re-rendered after load still works", () => {
   let went
   window.location.assign = (url) => (went = url)
   document.body.innerHTML = SHAPES["in a button"]
-  document.querySelector("aside img").click()
+  document.querySelector(".row img").click()
   expect(went).toBe("/octocat?tab=repositories")
+})
+
+test.each(["ctrlKey", "metaKey", "shiftKey"])("a click with %s opens the repositories tab in a new tab", (key) => {
+  const { window, document } = load(SHAPES.bare)
+  let opened
+  window.open = (...args) => (opened = args)
+  document.querySelector(".row img").dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, [key]: true }))
+  expect(opened).toEqual(["/octocat?tab=repositories", "_blank"])
+})
+
+test("a click with Alt is left to the browser", () => {
+  expect(click(SHAPES.bare, ".row img", { altKey: true })).toEqual({ went: undefined, reached: true })
 })

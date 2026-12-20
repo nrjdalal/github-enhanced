@@ -630,17 +630,13 @@
 
   // The avatar of the dashboard's account switcher opens your repositories; every other click there, its menu's avatars too, is left to GitHub
   const SWITCHER = "[id^='switch_dashboard_context']"
-  const AVATAR = "img.avatar, img[alt^='@'], [data-component='Avatar']"
-  const switcherAvatar = (node) => {
-    if (!node.matches(AVATAR) || node.closest("[role='dialog'], [role='listbox'], [role='menu'], dialog, li")) return false
-    for (let box = node, depth = 0; box && box !== document.body && depth < 4; box = box.parentElement, depth++) if (box.matches(SWITCHER) || box.querySelector(SWITCHER)) return true
-    return false
-  }
+  // The account row is the avatar, maybe in a link or button, beside the block that holds the switcher
+  const switcherAvatar = (node) => node.matches("img, [data-component='Avatar']") && Boolean((node.closest("a, button") ?? node).parentElement?.querySelector(`:scope > ${SWITCHER}, :scope > * > ${SWITCHER}`))
   addEventListener(
     "click",
     (event) => {
       const user = login()
-      if (!user || event.button !== 0 || !event.composedPath().some((node) => node instanceof Element && switcherAvatar(node))) return
+      if (!user || event.button !== 0 || event.altKey || !event.composedPath().some((node) => node instanceof Element && switcherAvatar(node))) return
       event.preventDefault()
       event.stopImmediatePropagation()
       const url = `/${user}?tab=repositories`
