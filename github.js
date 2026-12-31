@@ -749,8 +749,8 @@
   const iconOf = (row) => row.querySelector("[data-component='ActionList.LeadingVisual']")
   let opened = false
   let query = ""
-  // The rows as they were when the search changed, until GitHub answers it
-  let asked
+  // Undefined once the search changed, true while GitHub loads its answer, false once it is there
+  let loading
   let sort
 
   const hideRepo = (event) => {
@@ -795,7 +795,7 @@
       event.stopPropagation()
       opened = !opened
       repoMenu()
-      if (opened) group.nextElementSibling.scrollIntoView({ block: "nearest" })
+      if (opened) group.nextElementSibling?.scrollIntoView({ block: "nearest" })
     }
     button.addEventListener("click", flip)
     // GitHub sends Enter in the search box to where the arrow keys are
@@ -829,20 +829,22 @@
       return
     }
     const input = panel.querySelector("input")
-    const list = panel.querySelector("ul[role='listbox']")
-    const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-hidden], [data-ujc-unloaded]"))
-    if (!input || !loaded.length || !loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) return
-    // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
-    list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
+    if (!input) return
+    // Read before the list, which GitHub takes out when a search finds nothing
     const searching = input.value !== ""
-    const kept = hidden()
-    const ids = new Set(loaded.map(idOf))
-    const answer = [...ids].sort().join()
+    const busy = input.closest("[aria-busy='true']") !== null
     if (input.value !== query) {
       if (searching !== (query !== "")) opened = searching
       query = input.value
-      asked = answer
-    } else if (asked !== answer) asked = undefined
+      loading = busy || undefined
+    } else if (busy || loading) loading = busy
+    const list = panel.querySelector("ul[role='listbox']")
+    const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-hidden], [data-ujc-unloaded]"))
+    if (!loaded.length || !loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) return
+    // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
+    list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
+    const kept = hidden()
+    const ids = new Set(loaded.map(idOf))
     for (const row of list.querySelectorAll("[data-ujc-unloaded]")) {
       if (searching || ids.has(idOf(row))) row.remove()
       else ids.add(idOf(row))
@@ -852,7 +854,7 @@
     const rows = [...list.querySelectorAll(REPO)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en"))
     const away = rows.filter((row) => idOf(row) in kept)
     // Until GitHub answers a search, its rows are the ones from before, so a hidden one shows only when its name matches
-    const found = searching && asked !== undefined ? away.filter((row) => nameOf(row).toLowerCase().includes(query.trim().toLowerCase())) : away
+    const found = searching && loading !== false ? away.filter((row) => nameOf(row).toLowerCase().includes(query.trim().toLowerCase())) : away
     const added = rows.some((row) => !row.querySelector("[data-ujc-hide]"))
     for (const row of rows) {
       const isAway = away.includes(row)
