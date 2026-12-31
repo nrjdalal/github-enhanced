@@ -748,7 +748,9 @@
   const labelOf = (row) => row.querySelector("[data-component='ActionList.Item.Label']")
   const iconOf = (row) => row.querySelector("[data-component='ActionList.LeadingVisual']")
   let opened = false
-  let searched = false
+  let query = ""
+  // The rows as they were when the search changed, until GitHub answers it
+  let asked
   let sort
 
   const hideRepo = (event) => {
@@ -757,13 +759,15 @@
     const row = button.parentElement
     const kept = hidden()
     const id = idOf(row)
-    const group = [...row.parentElement.querySelectorAll(REPO)].filter((other) => idOf(other) in kept === id in kept)
-    const at = group.indexOf(row)
+    const section = [...row.parentElement.querySelectorAll(REPO)].filter((other) => idOf(other) in kept === id in kept)
+    const at = section.indexOf(row)
     if (id in kept) delete kept[id]
     else kept[id] = iconOf(row).innerHTML
-    localStorage.setItem(HIDDEN, JSON.stringify(kept))
+    try {
+      localStorage.setItem(HIDDEN, JSON.stringify(kept))
+    } catch {}
     // From the keyboard, the arrow keys go on from the row beside it
-    repoMenu(document.activeElement === button ? (group[at + 1] ?? group[at - 1] ?? row) : undefined)
+    repoMenu(document.activeElement === button ? (section[at + 1] ?? section[at - 1] ?? row) : undefined)
   }
 
   const repoEye = () => {
@@ -819,7 +823,11 @@
 
   const repoMenu = (next) => {
     const panel = [...document.querySelectorAll("[data-component='SelectPanel.Title']")].find((title) => title.textContent === "Switch repository")?.closest("[data-component='SelectPanel']")
-    if (!panel) return void (opened = searched = false)
+    if (!panel) {
+      opened = false
+      query = ""
+      return
+    }
     const input = panel.querySelector("input")
     const list = panel.querySelector("ul[role='listbox']")
     const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-hidden], [data-ujc-unloaded]"))
@@ -827,9 +835,14 @@
     // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
     list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
     const searching = input.value !== ""
-    if (searching !== searched) opened = searched = searching
     const kept = hidden()
     const ids = new Set(loaded.map(idOf))
+    const answer = [...ids].sort().join()
+    if (input.value !== query) {
+      if (searching !== (query !== "")) opened = searching
+      query = input.value
+      asked = answer
+    } else if (asked !== answer) asked = undefined
     for (const row of list.querySelectorAll("[data-ujc-unloaded]")) {
       if (searching || ids.has(idOf(row))) row.remove()
       else ids.add(idOf(row))
@@ -838,6 +851,9 @@
     if (!searching) for (const id of Object.keys(kept)) if (id.startsWith(owner) && !ids.has(id)) list.append(unloadedRepo(loaded[0], id, kept[id]))
     const rows = [...list.querySelectorAll(REPO)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en"))
     const away = rows.filter((row) => idOf(row) in kept)
+    // Until GitHub answers a search, its rows are the ones from before, so a hidden one shows only when its name matches
+    const found = searching && asked !== undefined ? away.filter((row) => nameOf(row).toLowerCase().includes(query.trim().toLowerCase())) : away
+    const added = rows.some((row) => !row.querySelector("[data-ujc-hide]"))
     for (const row of rows) {
       const isAway = away.includes(row)
       const label = `${isAway ? "Show" : "Hide"} ${nameOf(row)}`
@@ -847,22 +863,22 @@
         button.setAttribute("aria-label", label)
         button.innerHTML = `<svg class="octicon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[isAway ? "eye" : "eye-closed"]}</svg>`
       }
-      row.hidden = isAway && !opened
+      row.hidden = isAway && !(opened && found.includes(row))
     }
     let group = list.querySelector("[data-ujc-hidden]")
-    if (!away.length) group?.remove()
+    if (!found.length) group?.remove()
     else {
       if (!group) list.append((group = hiddenGroup()))
       group.firstElementChild.setAttribute("aria-expanded", opened)
       const count = group.querySelector("span")
-      if (count.textContent !== `${away.length}`) count.textContent = away.length
+      if (count.textContent !== `${found.length}`) count.textContent = found.length
     }
-    const order = [...rows.filter((row) => !away.includes(row)), ...(away.length ? [group, ...away] : [])]
-    if (!next && order.every((row, i) => row === list.children[i])) return
+    const order = [...rows.filter((row) => !away.includes(row)), ...(found.length ? [group] : []), ...away]
+    if (!next && !added && order.every((row, i) => row === list.children[i])) return
     const waiting = Boolean(sort)
     sort = { order, next: next ?? sort?.next }
     if (waiting) return
-    // React adds and removes its rows by node, so they can move inside its list. GitHub's arrow keys take rows in the order they are added, so all are added again, once they have taken in React's own changes; all before the next paint
+    // React adds and removes its rows by node, so they can move inside its list. GitHub's arrow keys take rows that arrive together as one block, placed by its first row, so all are added again, once they have taken in React's own changes; all before the next paint
     queueMicrotask(() => {
       const { order, next } = sort
       sort = undefined
