@@ -1,4 +1,4 @@
-// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu links the pinned owners and the 7 visited last, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
+// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu links the pinned owners and the 7 visited last, sorts GitHub's Switch repository menu A to Z and moves each repository hidden there into a closed Hidden group, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
 ;(() => {
   const sortedUrl = (href) => {
     const url = new URL(href, location.href)
@@ -80,6 +80,8 @@
   const ICONS = {
     check: '<path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path>',
     copy: '<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path>',
+    eye: '<path d="M8 2c1.981 0 3.671.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.45.678-1.367 1.932-2.637 3.023C11.67 13.008 9.981 14 8 14c-1.981 0-3.671-.992-4.933-2.078C1.797 10.83.88 9.576.43 8.898a1.62 1.62 0 0 1 0-1.798c.45-.677 1.367-1.931 2.637-3.022C4.33 2.992 6.019 2 8 2ZM1.679 7.932a.12.12 0 0 0 0 .136c.411.622 1.241 1.75 2.366 2.717C5.176 11.758 6.527 12.5 8 12.5c1.473 0 2.825-.742 3.955-1.715 1.124-.967 1.954-2.096 2.366-2.717a.12.12 0 0 0 0-.136c-.412-.621-1.242-1.75-2.366-2.717C10.824 4.242 9.473 3.5 8 3.5c-1.473 0-2.825.742-3.955 1.715-1.124.967-1.954 2.096-2.366 2.717ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z"/>',
+    "eye-closed": '<path d="M.143 2.31a.75.75 0 0 1 1.047-.167l14.5 10.5a.75.75 0 1 1-.88 1.214l-2.248-1.628C11.346 13.19 9.792 14 8 14c-1.981 0-3.67-.992-4.933-2.078C1.797 10.832.88 9.577.43 8.9a1.619 1.619 0 0 1 0-1.797c.353-.533.995-1.42 1.868-2.305L.31 3.357A.75.75 0 0 1 .143 2.31Zm1.536 5.622A.12.12 0 0 0 1.657 8c0 .021.006.045.022.068.412.621 1.242 1.75 2.366 2.717C5.175 11.758 6.527 12.5 8 12.5c1.195 0 2.31-.488 3.29-1.191L9.063 9.695A2 2 0 0 1 6.058 7.52L3.529 5.688a14.207 14.207 0 0 0-1.85 2.244ZM8 3.5c-.516 0-1.017.09-1.499.251a.75.75 0 1 1-.473-1.423A6.207 6.207 0 0 1 8 2c1.981 0 3.67.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.11.166-.248.365-.41.587a.75.75 0 1 1-1.21-.887c.148-.201.272-.382.371-.53a.119.119 0 0 0 0-.137c-.412-.621-1.242-1.75-2.366-2.717C10.825 4.242 9.473 3.5 8 3.5Z"/>',
     "git-merge": '<path d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/>',
     inbox: '<path d="M2.8 2.06A1.75 1.75 0 0 1 4.41 1h7.18c.7 0 1.333.417 1.61 1.06l2.74 6.395c.04.093.06.194.06.295v4.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-4.5c0-.101.02-.202.06-.295Zm1.61.44a.25.25 0 0 0-.23.152L1.887 8H4.75a.75.75 0 0 1 .6.3L6.625 10h2.75l1.275-1.7a.75.75 0 0 1 .6-.3h2.863L11.82 2.652a.25.25 0 0 0-.23-.152Zm10.09 7h-2.875l-1.275 1.7a.75.75 0 0 1-.6.3h-3.5a.75.75 0 0 1-.6-.3L4.375 9.5H1.5v3.75c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25Z"/>',
     smiley: '<path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm3.82 1.636a.75.75 0 0 1 1.038.175l.007.009c.103.118.22.222.35.31.264.178.683.37 1.285.37.602 0 1.02-.192 1.285-.371.13-.088.247-.192.35-.31l.007-.008a.75.75 0 0 1 1.222.87l-.022-.015c.02.013.021.015.021.015v.001l-.001.002-.002.003-.005.007-.014.019a2.066 2.066 0 0 1-.184.213c-.16.166-.338.316-.53.445-.63.418-1.37.638-2.127.629-.946 0-1.652-.308-2.126-.63a3.331 3.331 0 0 1-.715-.657l-.014-.02-.005-.006-.002-.003v-.002h-.001l.613-.432-.614.43a.75.75 0 0 1 .183-1.044ZM12 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm5.25 2.25.592.416a97.71 97.71 0 0 0-.592-.416Z"/>',
@@ -736,6 +738,178 @@
     link.after(caret)
   }
 
+  // GitHub's Switch repository menu reads A to Z, and each row gets an eye that moves it into Hidden, a group at the bottom, closed until opened or searched
+  const HIDDEN = "ujc-hidden"
+  const REPO = "li[role='option'][data-id*='/']"
+  // Each hidden owner/name with its icon, for a row GitHub does not load
+  const hidden = () => JSON.parse(localStorage.getItem(HIDDEN) ?? "{}")
+  const idOf = (row) => row.getAttribute("data-id")
+  const nameOf = (row) => idOf(row).split("/")[1]
+  const labelOf = (row) => row.querySelector("[data-component='ActionList.Item.Label']")
+  const iconOf = (row) => row.querySelector("[data-component='ActionList.LeadingVisual']")
+  let opened = false
+  let query = ""
+  // Undefined once the search changed, true while GitHub loads its answer, false once it is there
+  let loading
+  let sort
+
+  const hideRepo = (event) => {
+    event.stopPropagation()
+    const button = event.currentTarget
+    const row = button.parentElement
+    const kept = hidden()
+    const id = idOf(row)
+    const section = [...row.parentElement.querySelectorAll(REPO)].filter((other) => idOf(other) in kept === id in kept)
+    const at = section.indexOf(row)
+    if (id in kept) delete kept[id]
+    else kept[id] = iconOf(row).innerHTML
+    try {
+      localStorage.setItem(HIDDEN, JSON.stringify(kept))
+    } catch {}
+    // From the keyboard, the arrow keys go on from the row beside it
+    repoMenu(document.activeElement === button ? (section[at + 1] ?? section[at - 1] ?? row) : undefined)
+  }
+
+  const repoEye = () => {
+    const button = document.createElement("button")
+    button.type = "button"
+    button.setAttribute("data-ujc-hide", "")
+    // GitHub's arrow keys stop at every button in the list but one of this class
+    button.className = "sentinel"
+    button.addEventListener("click", hideRepo)
+    // A click leaves the focus in the search box, and Enter does not reach the row, which would open the repository
+    button.addEventListener("mousedown", (event) => event.preventDefault())
+    button.addEventListener("keypress", (event) => event.stopPropagation())
+    return button
+  }
+
+  const hiddenGroup = () => {
+    const group = document.createElement("li")
+    group.setAttribute("data-ujc-hidden", "")
+    group.setAttribute("role", "none")
+    const button = document.createElement("button")
+    button.type = "button"
+    button.append("Hidden ", document.createElement("span"))
+    const flip = (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      opened = !opened
+      repoMenu()
+      if (opened) group.nextElementSibling?.scrollIntoView({ block: "nearest" })
+    }
+    button.addEventListener("click", flip)
+    // GitHub sends Enter in the search box to where the arrow keys are
+    button.addEventListener("keypress", flip)
+    group.append(button)
+    return group
+  }
+
+  const unloadedRepo = (from, id, icon) => {
+    const row = from.cloneNode(true)
+    for (const name of ["aria-labelledby", "data-first-child", "data-is-active-descendant", "id"]) row.removeAttribute(name)
+    row.querySelector("[data-ujc-hide]")?.remove()
+    row.setAttribute("data-ujc-unloaded", "")
+    row.setAttribute("aria-selected", "false")
+    row.setAttribute("data-id", id)
+    row.setAttribute("aria-label", nameOf(row))
+    labelOf(row).removeAttribute("id")
+    labelOf(row).textContent = nameOf(row)
+    iconOf(row).innerHTML = icon
+    const go = (event) => (event.metaKey || event.ctrlKey ? window.open(`/${id}`, "_blank") : location.assign(`/${id}`))
+    row.addEventListener("click", go)
+    row.addEventListener("keypress", go)
+    return row
+  }
+
+  const repoMenu = (next) => {
+    const panel = [...document.querySelectorAll("[data-component='SelectPanel.Title']")].find((title) => title.textContent === "Switch repository")?.closest("[data-component='SelectPanel']")
+    if (!panel) {
+      opened = false
+      query = ""
+      return
+    }
+    const input = panel.querySelector("input")
+    if (!input) return
+    // Read before the list, which GitHub takes out when a search finds nothing
+    const searching = input.value !== ""
+    const busy = input.closest("[aria-busy='true']") !== null
+    if (input.value !== query) {
+      if (searching !== (query !== "")) opened = searching
+      query = input.value
+      loading = busy || undefined
+    } else if (busy || loading) loading = busy
+    const list = panel.querySelector("ul[role='listbox']")
+    const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-hidden], [data-ujc-unloaded]"))
+    if (!loaded.length || !loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) return
+    // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
+    list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
+    const kept = hidden()
+    const ids = new Set(loaded.map(idOf))
+    for (const row of list.querySelectorAll("[data-ujc-unloaded]")) {
+      if (searching || ids.has(idOf(row))) row.remove()
+      else ids.add(idOf(row))
+    }
+    const owner = `${idOf(loaded[0]).split("/")[0]}/`
+    if (!searching) for (const id of Object.keys(kept)) if (id.startsWith(owner) && !ids.has(id)) list.append(unloadedRepo(loaded[0], id, kept[id]))
+    const rows = [...list.querySelectorAll(REPO)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en"))
+    const away = rows.filter((row) => idOf(row) in kept)
+    // Until GitHub answers a search, its rows are the ones from before, so a hidden one shows only when its name matches
+    const found = searching && loading !== false ? away.filter((row) => nameOf(row).toLowerCase().includes(query.trim().toLowerCase())) : away
+    const added = rows.some((row) => !row.querySelector("[data-ujc-hide]"))
+    for (const row of rows) {
+      const isAway = away.includes(row)
+      const label = `${isAway ? "Show" : "Hide"} ${nameOf(row)}`
+      let button = row.querySelector("[data-ujc-hide]")
+      if (!button) row.append((button = repoEye()))
+      if (button.getAttribute("aria-label") !== label) {
+        button.setAttribute("aria-label", label)
+        button.innerHTML = `<svg class="octicon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[isAway ? "eye" : "eye-closed"]}</svg>`
+      }
+      row.hidden = isAway && !(opened && found.includes(row))
+    }
+    let group = list.querySelector("[data-ujc-hidden]")
+    if (!found.length) group?.remove()
+    else {
+      if (!group) list.append((group = hiddenGroup()))
+      group.firstElementChild.setAttribute("aria-expanded", opened)
+      // In a search it is a heading that the arrow keys skip, so Enter opens the repository found
+      group.firstElementChild.disabled = searching
+      const count = group.querySelector("span")
+      if (count.textContent !== `${found.length}`) count.textContent = found.length
+    }
+    const order = [...rows.filter((row) => !away.includes(row)), ...(found.length ? [group] : []), ...away]
+    if (!next && !added && order.every((row, i) => row === list.children[i])) return
+    const waiting = Boolean(sort)
+    sort = { order, next: next ?? sort?.next }
+    if (waiting) return
+    // React adds and removes its rows by node, so they can move inside its list. GitHub's arrow keys take rows that arrive together as one block, placed by its first row, so all are added again, once they have taken in React's own changes; all before the next paint
+    queueMicrotask(() => {
+      const { order, next } = sort
+      sort = undefined
+      const focus = next ?? (list.contains(document.activeElement) ? document.activeElement : undefined)
+      list.append(...order.filter((row) => row.parentElement === list))
+      if (focus) queueMicrotask(() => (focus.isConnected && !focus.hidden ? focus : input).focus())
+    })
+  }
+  document.addEventListener("input", () => repoMenu(), true)
+  // From the row the arrow keys are on, Tab goes to its eye; from an eye, they go on from its row
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Tab" && !event.shiftKey) {
+        const eye = event.target.matches?.("[data-component='SelectPanel'] input") && document.querySelector("[data-is-active-descendant] > [data-ujc-hide]")
+        if (!eye) return
+        event.preventDefault()
+        eye.focus()
+      } else if (/^Arrow(Up|Down)$/.test(event.key) && event.target.matches?.("[data-ujc-hide]")) {
+        event.preventDefault()
+        event.target.parentElement.focus()
+        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }))
+      }
+    },
+    true,
+  )
+
   const apply = () => {
     ownerSwitch()
     if (home()) {
@@ -811,5 +985,8 @@
   })
   apply()
   setInterval(showTimes, 6e4)
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true })
+  new MutationObserver(() => {
+    schedule()
+    repoMenu()
+  }).observe(document.documentElement, { childList: true, subtree: true })
 })()

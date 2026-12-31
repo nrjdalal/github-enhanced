@@ -291,3 +291,270 @@ describe("the owner menu beside a repo's owner", () => {
     expect(caret.getAttribute("aria-expanded")).toBe("false")
   })
 })
+
+describe("GitHub's Switch repository menu", () => {
+  // A row as GitHub renders it, cut down to what the script reads
+  const row = (id, { selected = false } = {}) =>
+    `<li tabindex="-1" role="option" aria-selected="${selected}" data-id="${id}"><div><span data-component="ActionList.LeadingVisual"><svg class="octicon-repo"></svg></span><span data-component="ActionList.Item.Label">${id.split("/")[1]}</span></div></li>`
+  const menu = (rows, title = "Switch repository") =>
+    `<div role="dialog"><div data-component="SelectPanel"><h1 data-component="SelectPanel.Title">${title}</h1><span><input></span><ul role="listbox">${rows.join("")}</ul></div></div>`
+  const FIVE = [row("octo-org/cli", { selected: true }), row("octo-org/website"), row("octo-org/Docs"), row("octo-org/changelog"), row("octo-org/api-server")]
+  const settle = () => Bun.sleep(20)
+  const open = async (rows = FIVE, { kept, title } = {}) => {
+    const { window, document } = load("", { path: "/octo-org/cli", storage: kept ? { "ujc-hidden": kept } : {} })
+    // No frame is painted here, so whatever shows is there before the next one
+    window.requestAnimationFrame = () => 0
+    const errors = []
+    window.addEventListener("error", (event) => errors.push(event.message))
+    document.body.innerHTML = menu(rows, title)
+    await settle()
+    const list = document.querySelector("ul")
+    const input = document.querySelector("input")
+    const act = async (step) => {
+      step()
+      await settle()
+    }
+    const type = (value) =>
+      act(() => {
+        input.value = value
+        input.dispatchEvent(new window.Event("input", { bubbles: true }))
+        // GitHub marks the box around the input, and puts a spinner in it, until it has the answer
+        input.parentElement.setAttribute("aria-busy", "true")
+        input.insertAdjacentHTML("afterend", "<svg></svg>")
+      })
+    const answer = (found) =>
+      act(() => {
+        input.parentElement.setAttribute("aria-busy", "false")
+        input.nextElementSibling.remove()
+        // The list goes when nothing is found
+        if (!found.length) {
+          list.replaceChildren()
+          return list.remove()
+        }
+        if (!list.isConnected) input.parentElement.after(list)
+        // React keeps the rows it still has and takes the others out
+        for (const li of [...list.querySelectorAll("li[role='option']:not([data-ujc-unloaded])")]) if (!found.includes(li.getAttribute("data-id"))) li.remove()
+        for (const id of found) if (!list.querySelector(`[data-id="${id}"]`)) list.insertAdjacentHTML("beforeend", row(id))
+      })
+    return {
+      answer,
+      document,
+      errors,
+      eye: (name) => act(() => document.querySelector(`[aria-label="${name}"]`).click()),
+      flip: () => act(() => document.querySelector("[data-ujc-hidden] button").click()),
+      input,
+      kept: () => Object.keys(JSON.parse(window.localStorage.getItem("ujc-hidden"))),
+      list,
+      // What the eye sees, top to bottom, the current repository starred
+      seen: () => [...list.children].filter((li) => !li.hidden).map((li) => (li.querySelector("[data-component='ActionList.Item.Label']") ?? li).textContent + (li.getAttribute("aria-selected") === "true" ? "*" : "")),
+      search: async (value, found) => {
+        await type(value)
+        await answer(found)
+      },
+      type,
+      window,
+    }
+  }
+
+  test.each([
+    ["1 repository", [row("octo-org/cli", { selected: true })], ["cli*"]],
+    ["5", FIVE, ["api-server", "changelog", "cli*", "Docs", "website"]],
+  ])("with %s, reads A to Z in any case, the current one checked in its place, an eye on each row and no Hidden", async (_, rows, names) => {
+    const { document, seen } = await open(rows)
+    expect(seen()).toEqual(names)
+    expect([...document.querySelectorAll("li > button")].map((button) => button.getAttribute("aria-label"))).toEqual(names.map((name) => `Hide ${name.replace("*", "")}`))
+  })
+
+  test("a hidden repository moves into Hidden, closed until opened, and back when shown", async () => {
+    const { eye, flip, kept, seen } = await open()
+    await eye("Hide website")
+    await eye("Hide cli")
+    expect(seen()).toEqual(["api-server", "changelog", "Docs", "Hidden 2"])
+    expect(kept()).toEqual(["octo-org/website", "octo-org/cli"])
+    await flip()
+    expect(seen()).toEqual(["api-server", "changelog", "Docs", "Hidden 2", "cli*", "website"])
+    await eye("Show cli")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "Hidden 1", "website"])
+    await eye("Show website")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
+  })
+
+  test("the only repository can be hidden and shown", async () => {
+    const { eye, flip, seen } = await open([row("octo-org/cli", { selected: true })])
+    await eye("Hide cli")
+    expect(seen()).toEqual(["Hidden 1"])
+    await flip()
+    await eye("Show cli")
+    expect(seen()).toEqual(["cli*"])
+  })
+
+  test("another tab hides the same, for that owner alone", async () => {
+    const kept = { "octo-org/cli": "<svg></svg>", "someone/website": "<svg></svg>" }
+    expect((await open(FIVE, { kept })).seen()).toEqual(["api-server", "changelog", "Docs", "website", "Hidden 1"])
+  })
+
+  test("a hidden repository GitHub did not load is in Hidden too, with its icon, and opens", async () => {
+    const { document, eye, flip, seen, window } = await open(FIVE, { kept: { "octo-org/old": '<svg class="octicon-lock"></svg>' } })
+    await flip()
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website", "Hidden 1", "old"])
+    const old = document.querySelector("[data-id='octo-org/old']")
+    expect(old.querySelector("svg").getAttribute("class")).toBe("octicon-lock")
+    const went = []
+    window.location.assign = (url) => went.push(url)
+    await eye("Show old")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "old", "website"])
+    expect(went).toEqual([])
+    old.click()
+    expect(went).toEqual(["/octo-org/old"])
+  })
+
+  test("a search shows the hidden ones it finds under Hidden, which closes once it is cleared", async () => {
+    const { search, seen } = await open(FIVE, { kept: { "octo-org/old": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
+    await search("we", ["octo-org/website"])
+    expect(seen()).toEqual(["Hidden 1", "website"])
+    await search("e", ["octo-org/website", "octo-org/cli", "octo-org/api-server"])
+    expect(seen()).toEqual(["api-server", "cli", "Hidden 1", "website"])
+    await search("", ["octo-org/cli", "octo-org/website"])
+    expect(seen()).toEqual(["cli", "Hidden 2"])
+  })
+
+  test("until GitHub answers a search, a hidden one shows only when its name matches", async () => {
+    const { input, seen, type, window } = await open(FIVE, { kept: { "octo-org/Docs": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
+    // GitHub marks its loading a few frames after the letter
+    input.value = "doc"
+    input.dispatchEvent(new window.Event("input", { bubbles: true }))
+    expect(seen()).not.toContain("website")
+    await type("doc")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Hidden 1", "Docs"])
+    await type("web site")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*"])
+  })
+
+  test.each([
+    ["other rows before", "e", ["octo-org/website", "octo-org/cli"]],
+    ["the same rows before", "web", ["octo-org/website"]],
+    ["no rows before", "zzz", []],
+  ])("a hidden one GitHub finds by more than its name shows, with %s", async (_, first, rows) => {
+    const { search, seen } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    await search(first, rows)
+    await search("web site", ["octo-org/website"])
+    expect(seen()).toEqual(["Hidden 1", "website"])
+  })
+
+  test("in a search Hidden is a heading that GitHub's arrow keys skip, and a button again once it is cleared", async () => {
+    const { document, search } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    const button = () => document.querySelector("[data-ujc-hidden] button")
+    expect(button().disabled).toBe(false)
+    await search("website", ["octo-org/website"])
+    expect(button().disabled).toBe(true)
+    await search("", ["octo-org/cli", "octo-org/website"])
+    expect(button().disabled).toBe(false)
+  })
+
+  test("a click on Hidden after another tab has shown them all brings them back, with no error", async () => {
+    const { errors, flip, seen, window } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    window.localStorage.setItem("ujc-hidden", "{}")
+    await flip()
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
+    expect(errors).toEqual([])
+  })
+
+  test("rows GitHub adds in their place are all added again, in the order they read, which the arrow keys follow", async () => {
+    const { document, list, window } = await open(["alpha", "beta", "gamma"].map((name) => row(`octo-org/${name}`)))
+    const added = []
+    new window.MutationObserver((records) => {
+      for (const { addedNodes, target } of records) if (target === list) added.push(...[...addedNodes].map((node) => node.getAttribute("data-id").split("/")[1]))
+    }).observe(list, { childList: true })
+    document.querySelector("[data-id='octo-org/gamma']").insertAdjacentHTML("beforebegin", row("octo-org/delta"))
+    await settle()
+    expect(added).toEqual(["delta", "alpha", "beta", "delta", "gamma"])
+  })
+
+  test("Hidden is closed again when the menu opens again", async () => {
+    const { document, flip } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    await flip()
+    document.body.innerHTML = ""
+    await settle()
+    document.body.innerHTML = menu(FIVE)
+    await settle()
+    expect(document.querySelector("[data-ujc-hidden] button").getAttribute("aria-expanded")).toBe("false")
+  })
+
+  test("a full storage hides nothing and logs no error", async () => {
+    const { errors, eye, seen, window } = await open()
+    const setItem = () => {
+      throw new Error("QuotaExceededError")
+    }
+    Object.defineProperty(window, "localStorage", { value: { getItem: () => null, setItem } })
+    await eye("Hide website")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
+    expect(errors).toEqual([])
+  })
+
+  test("from an eye, an arrow key goes on from its row", async () => {
+    const { document, list, window } = await open()
+    const got = []
+    list.addEventListener("keydown", (event) => got.push([event.key, event.target.getAttribute("data-id")]))
+    const eye = document.querySelector("[aria-label='Hide website']")
+    eye.focus()
+    eye.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }))
+    expect(got).toContainEqual(["ArrowUp", "octo-org/website"])
+  })
+
+  test("hiding the last row from the keyboard goes on from the one before it", async () => {
+    const { document, eye } = await open()
+    document.querySelector("[aria-label='Hide website']").focus()
+    await eye("Hide website")
+    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/Docs")
+  })
+
+  test("neither a click on an eye nor Enter on it reaches GitHub's row", async () => {
+    const { document, list, window } = await open()
+    const reached = []
+    for (const type of ["click", "keypress"]) list.addEventListener(type, () => reached.push(type))
+    const eye = document.querySelector("[aria-label='Hide Docs']")
+    eye.dispatchEvent(new window.KeyboardEvent("keypress", { key: "Enter", bubbles: true }))
+    eye.click()
+    expect(reached).toEqual([])
+  })
+
+  test("from the row the arrow keys are on, Tab goes to its eye, and hiding it goes on from the next row", async () => {
+    const { document, eye, input, seen, window } = await open()
+    input.focus()
+    document.querySelector("[data-id='octo-org/changelog']").setAttribute("data-is-active-descendant", "")
+    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }))
+    expect(document.activeElement.getAttribute("aria-label")).toBe("Hide changelog")
+    await eye("Hide changelog")
+    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/cli")
+    expect(seen()).toEqual(["api-server", "cli*", "Docs", "website", "Hidden 1"])
+  })
+
+  test("GitHub's own lookup of the active row, which names it by position in its order, finds none", async () => {
+    const { document, list } = await open()
+    document.querySelector("[data-id='octo-org/cli']").setAttribute("data-is-active-descendant", "")
+    expect(list.querySelector("[data-is-active-descendant]")).toBeNull()
+    expect(list.querySelector("[data-id='octo-org/cli']")).not.toBeNull()
+  })
+
+  test("Enter that GitHub sends to Hidden opens it", async () => {
+    const { document, seen, window } = await open(FIVE, { kept: { "octo-org/cli": "<svg></svg>" } })
+    document.querySelector("[data-ujc-hidden] button").dispatchEvent(new window.KeyboardEvent("keypress", { key: "Enter" }))
+    await settle()
+    expect(seen().slice(-2)).toEqual(["Hidden 1", "cli*"])
+  })
+
+  test.each([
+    ["a row with no owner/name", [...FIVE.slice(1), FIVE[0].replace(' data-id="octo-org/cli"', "")], "Switch repository"],
+    ["a row whose label is not its name", [...FIVE.slice(1), row("octo-org/cli").replace(">cli<", ">octo-org / cli<")], "Switch repository"],
+    ["a row in a group", [...FIVE.slice(1), `<li><ul>${FIVE[0]}</ul></li>`], "Switch repository"],
+    ["another title", FIVE, "Select a repository"],
+  ])("a menu with %s stays as GitHub made it", async (_, rows, title) => {
+    const { document, errors, seen } = await open()
+    expect(seen()[0]).toBe("api-server")
+    document.body.innerHTML = menu(rows, title)
+    const before = document.body.innerHTML
+    await settle()
+    expect(document.body.innerHTML).toBe(before)
+    expect(errors).toEqual([])
+  })
+})
