@@ -16,6 +16,12 @@ The GitHub mark becomes a home button styled like the menu button.
 
 <img src="assets/navbar.png" alt="Navbar with the menu button and a home button side by side" width="440">
 
+### Switch account
+
+A repo's owner in the header gets a ▾, as GitHub gives the repo. Its menu lists the accounts signed in to this browser; a pick switches to it and loads the same page again. An account whose session has ended goes to its sign-in page, and Add account signs in to one more. It makes the same requests as the switcher in GitHub's own avatar menu, which GitHub does not document, so a change there can stop it; a pick then opens the sign-in page. It is hidden on a phone-wide window, where GitHub stacks the owner over the repo.
+
+<img src="assets/switch-account.png" alt="The menu beside a repo's owner with the current account checked, two more accounts and Add account" width="440">
+
 ### Repo tabs
 
 Off until you list tabs in `repository.tabs`. The tabs you list stay in the bar, in your order; the rest move under More at every width. Here `repository.tabs` is `["code", "actions", "issues", "pull-requests"]`.

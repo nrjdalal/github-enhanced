@@ -113,6 +113,105 @@ header a[href="/"] > svg.octicon-mark-github > path {
   display: none;
 }
 
+/* The ▾ is drawn before GitHub's separator, which is the row's ::after */
+li[data-ujc-owner] {
+  display: inline-flex;
+  align-items: center;
+}
+
+li[data-ujc-owner]::after {
+  order: 1;
+}
+
+[data-ujc-switch],
+li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
+  order: 1;
+  flex: none;
+  width: 20px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: none;
+  color: var(--button-invisible-iconColor-rest);
+  cursor: pointer;
+}
+
+[data-ujc-switch]:hover {
+  background-color: var(--control-transparent-bgColor-hover);
+}
+
+[data-ujc-switch]:focus-visible {
+  outline: 2px solid var(--focus-outlineColor);
+  outline-offset: -2px;
+}
+
+[data-ujc-switch]::before,
+li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
+  content: "";
+  display: block;
+  height: 32px;
+  background-color: var(--button-invisible-iconColor-rest);
+  mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"%3E%3Cpath d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/%3E%3C/svg%3E') center / 16px no-repeat;
+}
+
+/* GitHub stacks the owner over the repo here, with no room for a button */
+@media (max-width: 543.98px) {
+  [data-ujc-switch],
+  li[data-ujc-owner]::before {
+    display: none !important;
+  }
+}
+
+[data-ujc-accounts] {
+  position-area: block-end span-inline-end;
+  inset: auto;
+  min-width: 192px;
+  margin: 4px 0 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--overlay-bgColor);
+  box-shadow: var(--shadow-floating-small);
+  color: var(--fgColor-default);
+}
+
+[data-ujc-accounts] > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+[data-ujc-accounts] > :is(:hover, :focus-visible) {
+  background-color: var(--control-transparent-bgColor-hover);
+}
+
+[data-ujc-accounts] img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+[data-ujc-accounts] .octicon {
+  margin-inline-start: auto;
+}
+
+[data-ujc-accounts] > a {
+  padding-inline-start: 36px;
+}
+
 nav[data-ujc-pr-tabs] {
   display: flex;
   gap: 8px;
