@@ -216,6 +216,80 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   margin-inline-start: auto;
 }
 
+[data-ujc-hide] {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fgColor-muted);
+  line-height: 0;
+  cursor: pointer;
+}
+
+[data-ujc-hide]:hover {
+  background-color: var(--control-transparent-bgColor-hover);
+  color: var(--fgColor-default);
+}
+
+[data-ujc-hide]:focus-visible {
+  outline: 2px solid var(--focus-outlineColor);
+  outline-offset: -2px;
+}
+
+/* A long name wraps before the eye */
+li:has(> [data-ujc-hide]) [data-component="ActionList.Item.Label"] {
+  margin-inline-end: 24px;
+}
+
+[data-ujc-hidden] {
+  margin: 0 8px;
+}
+
+[data-ujc-hidden] > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fgColor-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+[data-ujc-hidden] > button:is(:hover, [data-is-active-descendant]) {
+  background-color: var(--control-transparent-bgColor-hover);
+}
+
+[data-ujc-hidden] > button::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"%3E%3Cpath d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/%3E%3C/svg%3E') center / 16px no-repeat;
+}
+
+[data-ujc-hidden] > button[aria-expanded="false"]::before {
+  transform: rotate(-90deg);
+}
+
+[data-ujc-hidden] span {
+  font-weight: 400;
+}
+
+[data-ujc-hidden] + li [data-component="ActionList.Item--DividerContainer"]::before {
+  display: none;
+}
+
 nav[data-ujc-pr-tabs] {
   display: flex;
   gap: 8px;
