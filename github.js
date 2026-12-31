@@ -1,4 +1,4 @@
-// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, links the account avatar to its profile and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time as its date and time, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
+// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
 ;(() => {
   const sortedUrl = (href) => {
     const url = new URL(href, location.href)
@@ -184,6 +184,8 @@
   const repoRows = (el) => [...el.querySelectorAll("li[data-component='ActionList.Item']")].filter((li) => li.querySelector(":scope > a[href]"))
   const reactRoot = (name) => document.querySelector(`react-partial[partial-name='${name}'] [data-target='react-partial.reactRoot']`)
   const CACHE = "ujc-dashboard-"
+  // github.com's home page is / or, where it redirects there, /feed
+  const home = () => location.pathname === "/" || location.pathname === "/feed"
   const login = () => document.querySelector("meta[name='user-login']")?.content
   const cached = (key) => {
     try {
@@ -266,7 +268,7 @@
   }
 
   const snapshot = () => {
-    if (location.pathname !== "/") return
+    if (!home()) return
     const user = login()
     for (const [key, find, ready] of REGIONS) {
       if (!user) {
@@ -276,7 +278,7 @@
       const root = find()
       if (!root || !ready(root) || document.querySelector(`[data-ujc-cache='${key}']`)) continue
       const copy = root.cloneNode(true)
-      const shown = [...root.querySelectorAll("relative-time")].map((el) => el.shadowRoot?.textContent || el.textContent)
+      const shown = [...root.querySelectorAll("relative-time")].map((el) => el.getAttribute("data-ujc-text") ?? (el.shadowRoot?.textContent || el.textContent))
       copy.querySelectorAll("relative-time").forEach((el, i) => el.replaceWith(shown[i]))
       if (copy.innerHTML.length > 2e5) continue
       try {
@@ -594,32 +596,68 @@
     }
   }
 
-  const DATE = { format: "datetime", weekday: "", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", prefix: "" }
-  const absoluteDates = () => {
+  // en-AE writes "01 Sep 26, 17:30"; en-GB and most others write "Sept"
+  const STAMP = new Intl.DateTimeFormat("en-AE", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const MINUTE = 6e4
+  const HOUR = 60 * MINUTE
+  const DAY = 24 * HOUR
+  const ago = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"} ago`
+  const shownAs = (date, age) => {
+    if (age >= 8 * DAY) return STAMP.format(date)
+    if (age >= 7 * DAY) return "1 week ago"
+    if (age >= DAY) return ago(Math.floor(age / DAY), "day")
+    if (age >= HOUR) return ago(Math.floor(age / HOUR), "hour")
+    if (age >= MINUTE) return ago(Math.floor(age / MINUTE), "minute")
+    return "just now"
+  }
+  const MONTH = 30 * 864e5
+  // Age colors from Refined GitHub's file-age-color, see CREDITS.md
+  const heat = (time, age) => {
+    const old = age > 4 * MONTH
+    time.style.opacity = old ? (age > 12 * MONTH ? "0.6" : "0.8") : ""
+    time.toggleAttribute("data-ujc-heat", !old)
+    const step = Math.max(1, 10 - Math.floor(Math.max(0, 1 - age / 2e9) * 10))
+    time.style.setProperty("--ujc-heat", `${step === 10 ? 0 : (11 - step) * 10}%`)
+  }
+  const showTimes = () => {
     for (const time of document.querySelectorAll("relative-time:is(:not([format]), [format='auto'], [format='relative'])")) {
-      if (!(Date.now() - Date.parse(time.getAttribute("datetime")) >= 1.5 * 864e5)) continue
-      for (const [name, value] of Object.entries(DATE)) time.setAttribute(name, value)
-      const date = new Date(time.getAttribute("datetime"))
-      const year = date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }
-      time.setAttribute("data-ujc-text", date.toLocaleString(time.closest("[lang]")?.lang || undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...year }))
-      time.style.setProperty("--ujc-size", getComputedStyle(time).fontSize)
+      const date = new Date(Date.parse(time.getAttribute("datetime")))
+      const age = Date.now() - date
+      // A future time, or one with no datetime yet, is left to GitHub
+      if (!(age > -MINUTE)) {
+        time.removeAttribute("data-ujc-text")
+        continue
+      }
+      if (time.closest(".react-directory-commit-age")) heat(time, age)
+      const text = shownAs(date, age)
+      const title = STAMP.format(date)
+      if (time.getAttribute("data-ujc-text") === text && time.getAttribute("title") === title) continue
+      if (!time.hasAttribute("data-ujc-text")) time.style.setProperty("--ujc-size", getComputedStyle(time).fontSize)
+      time.setAttribute("data-ujc-text", text)
+      time.setAttribute("title", title)
     }
   }
 
-  const linkAvatar = () => {
-    for (const img of document.querySelectorAll("img.avatar")) {
-      if (img.closest("a") || !img.parentElement.querySelector("select-panel[id^='switch_dashboard_context']")) continue
-      const a = document.createElement("a")
-      a.setAttribute("data-ujc-avatar", "")
-      a.href = `/${img.alt.replace(/^@/, "")}`
-      img.before(a)
-      a.append(img)
-    }
-  }
+  // The avatar of the dashboard's account switcher opens your repositories; every other click there, its menu's avatars too, is left to GitHub
+  const SWITCHER = "[id^='switch_dashboard_context']"
+  // The account row is the avatar, maybe in a link or button, beside the block that holds the switcher
+  const switcherAvatar = (node) => node.matches("img, [data-component='Avatar']") && Boolean((node.closest("a, button") ?? node).parentElement?.querySelector(`:scope > ${SWITCHER}, :scope > * > ${SWITCHER}`))
+  addEventListener(
+    "click",
+    (event) => {
+      const user = login()
+      if (!user || event.button !== 0 || event.altKey || !event.composedPath().some((node) => node instanceof Element && switcherAvatar(node))) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      const url = `/${user}?tab=repositories`
+      if (event.metaKey || event.ctrlKey || event.shiftKey) window.open(url, "_blank")
+      else location.assign(url)
+    },
+    true,
+  )
 
   const apply = () => {
-    if (location.pathname === "/") {
-      linkAvatar()
+    if (home()) {
       sections()
       dashboard()
     }
@@ -628,7 +666,7 @@
       squashTitle()
     }
     pending = false
-    absoluteDates()
+    showTimes()
     recentPushes()
     if (/^\/[^/]+\/[^/]+\/actions\/runs\/\d+/.test(location.pathname)) runCopy()
     if (/^(\/[^/]+\/[^/]+)?\/(commits|pulls?)(\/|$)/.test(location.pathname)) commitTypes()
@@ -683,7 +721,7 @@
     schedule()
   }
 
-  if (location.pathname === "/") addEventListener("load", () => requestIdleCallback(cacheAvatars))
+  if (home()) addEventListener("load", () => requestIdleCallback(cacheAvatars))
   document.addEventListener("github-enhanced:config", () => {
     config = JSON.parse(localStorage.getItem(CONFIG) ?? "{}")
     repoTabs()
@@ -691,5 +729,6 @@
     schedule()
   })
   apply()
+  setInterval(showTimes, 6e4)
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true })
 })()
