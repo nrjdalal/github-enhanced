@@ -22,6 +22,12 @@ A repo's owner in the header gets a ▾, as GitHub gives the repo, for a jump to
 
 <img src="assets/switch-owner.png" alt="The menu beside a repo's owner, light and dark: two pinned owners, a line, and the owners visited last" width="680">
 
+### Switch repository
+
+GitHub's own menu beside a repo's name reads A to Z, the repo you are in included. The eye at the end of a row hides that repository: it moves into Hidden, a group at the bottom that stays closed until you click it, where the eye shows it again. A search finds hidden repositories too, under Hidden. From the keyboard, the arrow keys go through the rows as they read, Tab goes from a row to its eye, and Enter on Hidden opens it.
+
+<img src="assets/switch-repository.png" alt="The Switch repository menu, light and dark: three repositories from A to Z, each with an eye, and the open Hidden group with two more" width="680">
+
 ### Repo tabs
 
 Off until you list tabs in `repository.tabs`. The tabs you list stay in the bar, in your order; the rest move under More at every width. Here `repository.tabs` is `["code", "actions", "issues", "pull-requests"]`.
@@ -121,7 +127,7 @@ Or write it to `config.jsonc` in the extension's folder, which git ignores: with
 - `tickets` maps a ticket key's project to the URL its outline links to, `{key}` standing for the whole key (`PROJ-123`) and `{n}` for its number. A key in a title's scope (`fix(proj-123): …`) or at its start (`PROJ-123: …`) shows uppercased either way, and links, in a new tab, once its project is listed.
 - `repository.tabs` lists the repo tabs kept in the bar, in order, by their ids: `code`, `issues`, `pull-requests`, `agents`, `discussions`, `actions`, `projects`, `wiki`, `security-and-quality`, `insights`, `settings`. Leave it out to keep GitHub's own tab bar.
 
-The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown. So are the names of the last 20 owners you visited, for the owner menu, and they stay after you sign out.
+The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown. So are the names of the last 20 owners you visited, for the owner menu, and they stay after you sign out. The repositories you hide in the Switch repository menu are kept there as well, for every tab of this browser, and are not part of the config.
 
 ## Updates
 
