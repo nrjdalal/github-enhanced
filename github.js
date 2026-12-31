@@ -1,4 +1,4 @@
-// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu switches between the accounts signed in to this browser, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
+// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu links the pinned owners and the 7 visited last, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
 ;(() => {
   const sortedUrl = (href) => {
     const url = new URL(href, location.href)
@@ -648,86 +648,57 @@
     true,
   )
 
-  // A repo's owner in the header gets the ▾ GitHub gives the repo; its menu makes the same two requests as the avatar menu's account switcher
-  const ACCOUNTS = "ujc-accounts"
-  const github = (path, init) => {
-    const meta = (name) => document.querySelector(`meta[name='${name}']`)?.content ?? ""
-    const headers = { Accept: "application/json", "GitHub-Verified-Fetch": "true", "X-Fetch-Nonce": meta("fetch-nonce"), "X-GitHub-Client-Version": meta("release"), "X-Requested-With": "XMLHttpRequest" }
-    return fetch(path, { ...init, headers }).then((res) => res.json())
-  }
-  const signIn = (name) => `/login?${new URLSearchParams({ add_account: "1", ...(name && { login: name }), return_to: location.href })}`
-  // The session ids of the other signed-in accounts by name, none for one GitHub asks to sign in again
-  let sessions
-  const loadSessions = () => {
-    if (sessions) return
-    sessions = github("/_side-panels/user.json").then(({ stashedAccounts }) => new Map(stashedAccounts.filter(({ login }) => login).map(({ login, userSessionId }) => [login, userSessionId])))
-    sessions.then(
-      (map) => {
-        localStorage.setItem(ACCOUNTS, JSON.stringify([login(), ...map.keys()]))
-        fillAccounts([...map.keys()])
-      },
-      () => (sessions = undefined),
-    )
-  }
-  const switchTo = async (name) => {
-    if (accounts.ariaBusy) return
-    accounts.ariaBusy = "true"
-    const id = await sessions?.then((map) => map.get(name), () => {})
-    const body = new FormData()
-    body.append("user_session_id", id)
-    body.append("from", "nav_panel")
-    const { success, redirect_to } = (id ? await github("/switch_account", { method: "POST", body }).catch(() => {}) : undefined) ?? {}
-    if (success) return location.reload()
-    // A page the browser brings back on Back keeps an open menu, busy as it was left
-    accounts.hidePopover()
-    location.assign(/^https:\/\//.test(redirect_to) ? redirect_to : signIn(name))
+  // A repo's owner in the header gets the ▾ GitHub gives the repo; its menu links the owners pinned in sidebar.allRepositories, you when none is, then the 7 others visited last
+  const RECENT = "ujc-owners"
+  const recent = () => JSON.parse(localStorage.getItem(RECENT) ?? "[]")
+  const pinned = () => (config.sidebar?.allRepositories?.length ? entries(config.sidebar.allRepositories) : [[login()]])
+  const visit = (owner) => {
+    if (recent()[0] === owner || pinned().some(([name]) => name === owner)) return
+    localStorage.setItem(RECENT, JSON.stringify([owner, ...recent().filter((name) => name !== owner)].slice(0, 20)))
   }
 
-  const accounts = document.createElement("div")
-  accounts.setAttribute("data-ujc-accounts", "")
-  accounts.setAttribute("aria-label", "Switch account")
-  accounts.setAttribute("role", "group")
-  accounts.popover = "auto"
-  const fillAccounts = (others) => {
-    const user = login()
-    const names = [user, ...others.filter((name) => name !== user)]
-    if (accounts.matches(":popover-open") && names.join() === [...accounts.querySelectorAll("button")].map((row) => row.textContent).join()) return
-    const rows = names.map((name) => {
-      const row = document.createElement("button")
-      row.type = "button"
-      row.append(avatar(name), name)
-      if (name === user) {
+  const owners = document.createElement("div")
+  owners.setAttribute("data-ujc-owners", "")
+  owners.setAttribute("aria-label", "Switch owner")
+  owners.setAttribute("role", "group")
+  owners.popover = "auto"
+  owners.addEventListener("beforetoggle", (event) => {
+    const button = document.querySelector("[data-ujc-switch]")
+    const open = event.newState === "open"
+    button?.setAttribute("aria-expanded", open)
+    if (!open) return
+    const current = button.previousSibling.getAttribute("href").slice(1)
+    const pins = pinned()
+    const others = recent().filter((owner) => !pins.some(([name]) => name === owner)).slice(0, 7)
+    const rows = [...pins, ...others.map((owner) => [owner])].map(([owner, label]) => {
+      const row = document.createElement("a")
+      row.href = `/${owner}`
+      row.append(avatar(owner), label ?? owner)
+      if (owner === current) {
         row.setAttribute("aria-current", "true")
         row.insertAdjacentHTML("beforeend", `<svg class="octicon octicon-check" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS.check}</svg>`)
       }
-      row.addEventListener("click", () => (name === user ? accounts.hidePopover() : switchTo(name)))
       return row
     })
-    const add = document.createElement("a")
-    add.href = signIn()
-    add.textContent = "Add account"
-    const focused = accounts.contains(document.activeElement) && document.activeElement.textContent
-    accounts.replaceChildren(...rows, add)
-    if (focused) [...accounts.children].find((row) => row.textContent === focused)?.focus()
-  }
-  accounts.addEventListener("beforetoggle", (event) => {
-    if (event.newState !== "open") return
-    accounts.ariaBusy = null
-    fillAccounts(JSON.parse(localStorage.getItem(ACCOUNTS) ?? "[]"))
-    loadSessions()
+    if (others.length) rows.splice(pins.length, 0, document.createElement("hr"))
+    owners.replaceChildren(...rows)
   })
 
   let hydration
   const ownerSwitch = () => {
+    if (!login()) return
+    const profile = document.querySelector("meta[property='profile:username']")?.content
+    if (profile && location.pathname.toLowerCase() === `/${profile}`.toLowerCase()) visit(profile)
     const li = document.querySelector(".GlobalNav nav[aria-label='Breadcrumbs'] li:first-child")
     if (!li) return
     const link = li.querySelector(":scope > a")
     const owner = link?.getAttribute("href")
     const repo = li.nextElementSibling?.querySelector("a")?.getAttribute("href")
-    const shown = Boolean(login() && /^\/[^/]+$/.test(owner) && repo?.startsWith(`${owner}/`))
+    const shown = Boolean(/^\/[^/]+$/.test(owner) && repo?.startsWith(`${owner}/`))
     li.toggleAttribute("data-ujc-owner", shown)
     const button = li.querySelector("[data-ujc-switch]")
     if (!shown) return button?.remove()
+    visit(owner.slice(1))
     if (button) {
       if (button.previousSibling !== link) link.after(button)
       return
@@ -735,13 +706,12 @@
     // React rebuilds the whole header when it finds a node it did not render, so until it has taken over the row, CSS alone draws the ▾
     clearTimeout(hydration)
     if (!hydrated(li)) return (hydration = setTimeout(schedule, 200))
-    if (!accounts.isConnected) document.body.append(accounts)
+    if (!owners.isConnected) document.body.append(owners)
     const caret = document.createElement("button")
     caret.type = "button"
     caret.setAttribute("data-ujc-switch", "")
-    caret.setAttribute("aria-label", "Switch account")
-    caret.popoverTargetElement = accounts
-    caret.addEventListener("pointerenter", loadSessions)
+    caret.setAttribute("aria-label", "Switch owner")
+    caret.popoverTargetElement = owners
     link.after(caret)
   }
 

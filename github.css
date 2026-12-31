@@ -126,8 +126,18 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   cursor: pointer;
 }
 
-[data-ujc-switch]:hover {
+/* As on GitHub's own repo: the name and its ▾ light up as one, and the ▾ once more under the pointer */
+li:has(> [data-ujc-switch]) > a {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+li:has(> :is(a, [data-ujc-switch]):hover, > [aria-expanded="true"]) > :is(a:has(+ [data-ujc-switch]), [data-ujc-switch]) {
   background-color: var(--control-transparent-bgColor-hover);
+}
+
+[data-ujc-switch]:hover {
+  background-image: linear-gradient(var(--control-transparent-bgColor-hover) 0 0);
 }
 
 [data-ujc-switch]:focus-visible {
@@ -158,7 +168,7 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   }
 }
 
-[data-ujc-accounts] {
+[data-ujc-owners] {
   position-area: block-end span-inline-end;
   inset: auto;
   min-width: 192px;
@@ -168,47 +178,39 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   border-radius: 12px;
   background-color: var(--overlay-bgColor);
   box-shadow: var(--shadow-floating-small);
-  color: var(--fgColor-default);
 }
 
-[data-ujc-accounts][aria-busy] > * {
-  opacity: 0.6;
+[data-ujc-owners] > hr {
+  height: 1px;
+  margin: 8px -8px;
+  border: 0;
+  background-color: var(--borderColor-muted);
 }
 
-[data-ujc-accounts] > * {
+[data-ujc-owners] > a {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
   padding: 6px 8px;
-  border: 0;
   border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
+  color: var(--fgColor-default);
   font-size: 14px;
   line-height: 20px;
-  text-align: start;
   text-decoration: none;
-  cursor: pointer;
 }
 
-[data-ujc-accounts] > :is(:hover, :focus-visible) {
+[data-ujc-owners] > a:is(:hover, :focus-visible) {
   background-color: var(--control-transparent-bgColor-hover);
 }
 
-[data-ujc-accounts] img {
+[data-ujc-owners] img {
   width: 20px;
   height: 20px;
   border-radius: 50%;
 }
 
-[data-ujc-accounts] .octicon {
+[data-ujc-owners] .octicon {
   margin-inline-start: auto;
-}
-
-[data-ujc-accounts] > a {
-  padding-inline-start: 36px;
 }
 
 nav[data-ujc-pr-tabs] {
