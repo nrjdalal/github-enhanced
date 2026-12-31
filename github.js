@@ -473,8 +473,15 @@
   const TYPES = new Set(["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"])
   const TYPE = /^(\w+)(?:\(([^)]+)\))?(!)?:\s+/
   const TICKET = /^()([A-Z][A-Z0-9]*-\d+)():\s+/
+  // A title's texts, its labels aside
+  const texts = (title) => {
+    const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement.closest("[data-ujc-type]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
+    const found = []
+    while (walker.nextNode()) found.push(walker.currentNode)
+    return found
+  }
   const titleText = (title) => {
-    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement.closest("[data-ujc-type]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) }).nextNode()
+    const [text] = texts(title)
     return [text, ...(text?.nodeValue.match(TYPE) ?? text?.nodeValue.match(TICKET) ?? [])]
   }
   const typeLabel = (title) => {
@@ -556,8 +563,9 @@
   }
   const fit = (title, cover) => {
     const [text, prefix] = titleText(title)
-    const [coverText] = titleText(cover)
-    const dy = text && coverText && textTop(text) - textTop(coverText)
+    const shown = texts(title)
+    // The cover is the title's clone, so their texts pair up; one the label left empty has no box, so the first pair with two boxes tells the gap
+    const dy = texts(cover).map((node, i) => shown[i] && textTop(shown[i]) - textTop(node)).find((gap) => !isNaN(gap))
     if (dy) cover.style.setProperty("margin-top", `${parseFloat(cover.style.marginTop) + dy}px`)
     const labels = [...cover.querySelectorAll("[data-ujc-type]")]
     if (!prefix || !labels.length) return

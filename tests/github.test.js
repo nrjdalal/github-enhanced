@@ -149,3 +149,18 @@ describe.each(["/", "/feed"])("on %s", (path) => {
     expect(queued).toBe(1)
   })
 })
+
+test.each([
+  ["plain", "fix: a title"],
+  ["with code right after its type", "fix: <code>.ws</code> routes"],
+])("the cover of a list title %s sits at the title's height", async (_, title) => {
+  const { window, document } = load("", { path: "/octocat/hello/commits" })
+  // The cover's texts start 3px lower than the title's, and a text with nothing in it has no box
+  window.Range.prototype.getClientRects = function () {
+    const cover = this.startContainer.parentElement?.closest("[data-ujc-cover]")
+    return this.toString() ? [{ top: cover ? 3 + parseFloat(cover.style.marginTop) : 0 }] : []
+  }
+  document.body.innerHTML = `<h3><a data-testid="listitem-title-link" href="/octocat/hello/pull/1">${title}</a></h3>`
+  await Bun.sleep(40)
+  expect(document.querySelector("[data-ujc-cover]").style.marginTop).toBe("-3px")
+})
