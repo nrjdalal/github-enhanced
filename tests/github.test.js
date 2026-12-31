@@ -298,10 +298,10 @@ describe("GitHub's Switch repository menu", () => {
     `<li tabindex="-1" role="option" aria-selected="${selected}" data-id="${id}"><div><span data-component="ActionList.LeadingVisual"><svg class="octicon-repo"></svg></span><span data-component="ActionList.Item.Label">${id.split("/")[1]}</span></div></li>`
   const menu = (rows, title = "Switch repository") =>
     `<div role="dialog"><div data-component="SelectPanel"><h1 data-component="SelectPanel.Title">${title}</h1><input><ul role="listbox">${rows.join("")}</ul></div></div>`
-  const FIVE = [row("octo-org/cafe", { selected: true }), row("octo-org/website"), row("octo-org/Docs"), row("octo-org/branding"), row("octo-org/api-server")]
+  const FIVE = [row("octo-org/cli", { selected: true }), row("octo-org/website"), row("octo-org/Docs"), row("octo-org/changelog"), row("octo-org/api-server")]
   const settle = () => Bun.sleep(20)
   const open = async (rows = FIVE, { kept, title } = {}) => {
-    const { window, document } = load("", { path: "/octo-org/cafe", storage: kept ? { "ujc-hidden": kept } : {} })
+    const { window, document } = load("", { path: "/octo-org/cli", storage: kept ? { "ujc-hidden": kept } : {} })
     // No frame is painted here, so whatever shows is there before the next one
     window.requestAnimationFrame = () => 0
     document.body.innerHTML = menu(rows, title)
@@ -334,8 +334,8 @@ describe("GitHub's Switch repository menu", () => {
   }
 
   test.each([
-    ["1 repository", [row("octo-org/cafe", { selected: true })], ["cafe*"]],
-    ["5", FIVE, ["api-server", "branding", "cafe*", "Docs", "website"]],
+    ["1 repository", [row("octo-org/cli", { selected: true })], ["cli*"]],
+    ["5", FIVE, ["api-server", "changelog", "cli*", "Docs", "website"]],
   ])("with %s, reads A to Z in any case, the current one checked in its place, an eye on each row and no Hidden", async (_, rows, names) => {
     const { document, seen } = await open(rows)
     expect(seen()).toEqual(names)
@@ -345,41 +345,41 @@ describe("GitHub's Switch repository menu", () => {
   test("a hidden repository moves into Hidden, closed until opened, and back when shown", async () => {
     const { eye, flip, kept, seen } = await open()
     await eye("Hide website")
-    await eye("Hide cafe")
-    expect(seen()).toEqual(["api-server", "branding", "Docs", "Hidden 2"])
-    expect(kept()).toEqual(["octo-org/website", "octo-org/cafe"])
+    await eye("Hide cli")
+    expect(seen()).toEqual(["api-server", "changelog", "Docs", "Hidden 2"])
+    expect(kept()).toEqual(["octo-org/website", "octo-org/cli"])
     await flip()
-    expect(seen()).toEqual(["api-server", "branding", "Docs", "Hidden 2", "cafe*", "website"])
-    await eye("Show cafe")
-    expect(seen()).toEqual(["api-server", "branding", "cafe*", "Docs", "Hidden 1", "website"])
+    expect(seen()).toEqual(["api-server", "changelog", "Docs", "Hidden 2", "cli*", "website"])
+    await eye("Show cli")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "Hidden 1", "website"])
     await eye("Show website")
-    expect(seen()).toEqual(["api-server", "branding", "cafe*", "Docs", "website"])
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
   })
 
   test("the only repository can be hidden and shown", async () => {
-    const { eye, flip, seen } = await open([row("octo-org/cafe", { selected: true })])
-    await eye("Hide cafe")
+    const { eye, flip, seen } = await open([row("octo-org/cli", { selected: true })])
+    await eye("Hide cli")
     expect(seen()).toEqual(["Hidden 1"])
     await flip()
-    await eye("Show cafe")
-    expect(seen()).toEqual(["cafe*"])
+    await eye("Show cli")
+    expect(seen()).toEqual(["cli*"])
   })
 
   test("another tab hides the same, for that owner alone", async () => {
-    const kept = { "octo-org/cafe": "<svg></svg>", "someone/website": "<svg></svg>" }
-    expect((await open(FIVE, { kept })).seen()).toEqual(["api-server", "branding", "Docs", "website", "Hidden 1"])
+    const kept = { "octo-org/cli": "<svg></svg>", "someone/website": "<svg></svg>" }
+    expect((await open(FIVE, { kept })).seen()).toEqual(["api-server", "changelog", "Docs", "website", "Hidden 1"])
   })
 
   test("a hidden repository GitHub did not load is in Hidden too, with its icon, and opens", async () => {
     const { document, eye, flip, seen, window } = await open(FIVE, { kept: { "octo-org/old": '<svg class="octicon-lock"></svg>' } })
     await flip()
-    expect(seen()).toEqual(["api-server", "branding", "cafe*", "Docs", "website", "Hidden 1", "old"])
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website", "Hidden 1", "old"])
     const old = document.querySelector("[data-id='octo-org/old']")
     expect(old.querySelector("svg").getAttribute("class")).toBe("octicon-lock")
     const went = []
     window.location.assign = (url) => went.push(url)
     await eye("Show old")
-    expect(seen()).toEqual(["api-server", "branding", "cafe*", "Docs", "old", "website"])
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "old", "website"])
     expect(went).toEqual([])
     old.click()
     expect(went).toEqual(["/octo-org/old"])
@@ -389,10 +389,10 @@ describe("GitHub's Switch repository menu", () => {
     const { search, seen } = await open(FIVE, { kept: { "octo-org/old": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
     await search("we", ["octo-org/website"])
     expect(seen()).toEqual(["Hidden 1", "website"])
-    await search("e", ["octo-org/website", "octo-org/cafe", "octo-org/api-server"])
-    expect(seen()).toEqual(["api-server", "cafe", "Hidden 1", "website"])
-    await search("", ["octo-org/cafe", "octo-org/website"])
-    expect(seen()).toEqual(["cafe", "Hidden 2"])
+    await search("e", ["octo-org/website", "octo-org/cli", "octo-org/api-server"])
+    expect(seen()).toEqual(["api-server", "cli", "Hidden 1", "website"])
+    await search("", ["octo-org/cli", "octo-org/website"])
+    expect(seen()).toEqual(["cli", "Hidden 2"])
   })
 
   test("neither a click on an eye nor Enter on it reaches GitHub's row", async () => {
@@ -408,31 +408,31 @@ describe("GitHub's Switch repository menu", () => {
   test("from the row the arrow keys are on, Tab goes to its eye, and hiding it goes on from the next row", async () => {
     const { document, eye, input, seen, window } = await open()
     input.focus()
-    document.querySelector("[data-id='octo-org/branding']").setAttribute("data-is-active-descendant", "")
+    document.querySelector("[data-id='octo-org/changelog']").setAttribute("data-is-active-descendant", "")
     input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }))
-    expect(document.activeElement.getAttribute("aria-label")).toBe("Hide branding")
-    await eye("Hide branding")
-    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/cafe")
-    expect(seen()).toEqual(["api-server", "cafe*", "Docs", "website", "Hidden 1"])
+    expect(document.activeElement.getAttribute("aria-label")).toBe("Hide changelog")
+    await eye("Hide changelog")
+    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/cli")
+    expect(seen()).toEqual(["api-server", "cli*", "Docs", "website", "Hidden 1"])
   })
 
   test("GitHub's own lookup of the active row, which names it by position in its order, finds none", async () => {
     const { document, list } = await open()
-    document.querySelector("[data-id='octo-org/cafe']").setAttribute("data-is-active-descendant", "")
+    document.querySelector("[data-id='octo-org/cli']").setAttribute("data-is-active-descendant", "")
     expect(list.querySelector("[data-is-active-descendant]")).toBeNull()
-    expect(list.querySelector("[data-id='octo-org/cafe']")).not.toBeNull()
+    expect(list.querySelector("[data-id='octo-org/cli']")).not.toBeNull()
   })
 
   test("Enter that GitHub sends to Hidden opens it", async () => {
-    const { document, seen, window } = await open(FIVE, { kept: { "octo-org/cafe": "<svg></svg>" } })
+    const { document, seen, window } = await open(FIVE, { kept: { "octo-org/cli": "<svg></svg>" } })
     document.querySelector("[data-ujc-hidden] button").dispatchEvent(new window.KeyboardEvent("keypress", { key: "Enter" }))
     await settle()
-    expect(seen().slice(-2)).toEqual(["Hidden 1", "cafe*"])
+    expect(seen().slice(-2)).toEqual(["Hidden 1", "cli*"])
   })
 
   test.each([
-    ["a row with no owner/name", [...FIVE.slice(1), FIVE[0].replace(' data-id="octo-org/cafe"', "")], "Switch repository"],
-    ["a row whose label is not its name", [...FIVE.slice(1), row("octo-org/cafe").replace(">cafe<", ">octo-org / cafe<")], "Switch repository"],
+    ["a row with no owner/name", [...FIVE.slice(1), FIVE[0].replace(' data-id="octo-org/cli"', "")], "Switch repository"],
+    ["a row whose label is not its name", [...FIVE.slice(1), row("octo-org/cli").replace(">cli<", ">octo-org / cli<")], "Switch repository"],
     ["a row in a group", [...FIVE.slice(1), `<li><ul>${FIVE[0]}</ul></li>`], "Switch repository"],
     ["another title", FIVE, "Select a repository"],
   ])("a menu with %s stays as GitHub made it", async (_, rows, title) => {
