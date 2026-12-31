@@ -135,6 +135,11 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   outline-offset: -2px;
 }
 
+/* Over the link's 6px padding, where the button lands, at no change to the link's width */
+li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
+  margin-inline: 6px -6px;
+}
+
 [data-ujc-switch]::before,
 li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   content: "";
@@ -166,7 +171,7 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   color: var(--fgColor-default);
 }
 
-[data-ujc-accounts][inert] {
+[data-ujc-accounts][aria-busy] > * {
   opacity: 0.6;
 }
 

@@ -670,14 +670,17 @@
     )
   }
   const switchTo = async (name) => {
-    accounts.inert = true
+    if (accounts.ariaBusy) return
+    accounts.ariaBusy = "true"
     const id = await sessions?.then((map) => map.get(name), () => {})
     const body = new FormData()
     body.append("user_session_id", id)
     body.append("from", "nav_panel")
     const { success, redirect_to } = (id ? await github("/switch_account", { method: "POST", body }).catch(() => {}) : undefined) ?? {}
-    if (success) location.reload()
-    else location.assign(/^https:\/\//.test(redirect_to) ? redirect_to : signIn(name))
+    if (success) return location.reload()
+    // A page the browser brings back on Back keeps an open menu, busy as it was left
+    accounts.hidePopover()
+    location.assign(/^https:\/\//.test(redirect_to) ? redirect_to : signIn(name))
   }
 
   const accounts = document.createElement("div")
@@ -709,7 +712,7 @@
   }
   accounts.addEventListener("beforetoggle", (event) => {
     if (event.newState !== "open") return
-    accounts.inert = false
+    accounts.ariaBusy = null
     fillAccounts(JSON.parse(localStorage.getItem(ACCOUNTS) ?? "[]"))
     loadSessions()
   })

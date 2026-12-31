@@ -172,6 +172,8 @@ describe("the account menu beside a repo's owner", () => {
     const caret = page.document.querySelector("[data-ujc-switch]")
     const menu = page.document.querySelector("[data-ujc-accounts]")
     if (menu) {
+      // happy-dom has no popovers
+      menu.hidePopover = () => {}
       const event = new page.window.Event("beforetoggle")
       event.newState = "open"
       menu.dispatchEvent(event)
@@ -222,7 +224,7 @@ describe("the account menu beside a repo's owner", () => {
   })
 
   test("with no answer from GitHub, the last known accounts still show and lead to sign-in", async () => {
-    const { menu, pick, went } = await open({}, { storage: { "ujc-accounts": ["hubot"] } })
+    const { menu, pick, went } = await open({}, { storage: { "ujc-accounts": ["octocat", "hubot"] } })
     expect(names(menu)).toEqual(["octocat", "hubot", "Add account"])
     await pick("hubot")
     expect(went[0]).toStartWith("/login?add_account=1&login=hubot")
@@ -271,11 +273,21 @@ describe("the account menu beside a repo's owner", () => {
     expect(went).toEqual([expect.stringContaining("/login?add_account=1&login=hubot")])
   })
 
-  test("a pick locks the menu, so a second click sends nothing", async () => {
-    const { menu, pick } = await open({ ...stashed, "/switch_account": { success: true } })
-    expect(menu.inert).toBe(false)
+  test("a second pick sends nothing until the menu opens again", async () => {
+    const { calls, menu, pick, window } = await open({ ...stashed, "/switch_account": { success: true } })
     await pick("hubot")
-    expect(menu.inert).toBe(true)
+    await pick("hubot")
+    expect(calls).toHaveLength(2)
+    menu.dispatchEvent(Object.assign(new window.Event("beforetoggle"), { newState: "open" }))
+    await pick("hubot")
+    expect(calls).toHaveLength(3)
+  })
+
+  test("the menu closes before the page leaves for sign-in", async () => {
+    const { menu, pick, went } = await open(stashed)
+    menu.hidePopover = () => went.push("closed")
+    await pick("monalisa")
+    expect(went).toEqual(["closed", expect.stringContaining("/login?")])
   })
 
   test("an account with no name is left out", async () => {
