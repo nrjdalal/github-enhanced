@@ -556,17 +556,17 @@
       fit(title, cover)
     }
   }
-  const textTop = (node) => {
+  const textTop = (box, node) => {
     const range = document.createRange()
     range.selectNodeContents(node)
-    return range.getClientRects()[0]?.top
+    return range.getClientRects()[0]?.top - box.getBoundingClientRect().top
   }
   const fit = (title, cover) => {
     const [text, prefix] = titleText(title)
     const shown = texts(title)
-    // The cover is the title's clone, so their texts pair up; one the label left empty has no box, so the first pair with two boxes tells the gap
-    const dy = texts(cover).map((node, i) => shown[i] && textTop(shown[i]) - textTop(node)).find((gap) => !isNaN(gap))
-    if (dy) cover.style.setProperty("margin-top", `${parseFloat(cover.style.marginTop) + dy}px`)
+    // The cover is the title's clone, so their texts pair up; each is measured in its own box, since a new cover has no place on the page yet. A text the label left empty has no box, and a gap of half a line or more means the two wrap differently
+    const dy = texts(cover).values().map((node, i) => shown[i] && textTop(title, shown[i]) - textTop(cover, node)).find((gap) => Math.abs(gap) < 12)
+    cover.style.setProperty("margin-top", `${dy ?? 0}px`)
     const labels = [...cover.querySelectorAll("[data-ujc-type]")]
     if (!prefix || !labels.length) return
     const range = document.createRange()

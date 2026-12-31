@@ -150,17 +150,28 @@ describe.each(["/", "/feed"])("on %s", (path) => {
   })
 })
 
-test.each([
-  ["plain", "fix: a title"],
-  ["with code right after its type", "fix: <code>.ws</code> routes"],
-])("the cover of a list title %s sits at the title's height", async (_, title) => {
-  const { window, document } = load("", { path: "/octocat/hello/commits" })
-  // The cover's texts start 3px lower than the title's, and a text with nothing in it has no box
-  window.Range.prototype.getClientRects = function () {
-    const cover = this.startContainer.parentElement?.closest("[data-ujc-cover]")
-    return this.toString() ? [{ top: cover ? 3 + parseFloat(cover.style.marginTop) : 0 }] : []
+describe("the cover of a list title", () => {
+  // How far the text starts below the top of its own box, 3px more in a cover; a text with nothing in it has no box
+  const marginTop = async (title, { box = 0, text = 3 } = {}) => {
+    const { window, document } = load("", { path: "/octocat/hello/commits" })
+    const inCover = (node) => (node.closest ? node : node.parentElement)?.closest("[data-ujc-cover]")
+    window.Range.prototype.getClientRects = function () {
+      return this.toString() ? [{ top: inCover(this.startContainer) ? box + text : 0 }] : []
+    }
+    window.Element.prototype.getBoundingClientRect = function () {
+      return { top: inCover(this) ? box : 0, width: 0 }
+    }
+    document.body.innerHTML = `<h3><a data-testid="listitem-title-link" href="/octocat/hello/pull/1">${title}</a></h3>`
+    await Bun.sleep(40)
+    return document.querySelector("[data-ujc-cover]").style.marginTop
   }
-  document.body.innerHTML = `<h3><a data-testid="listitem-title-link" href="/octocat/hello/pull/1">${title}</a></h3>`
-  await Bun.sleep(40)
-  expect(document.querySelector("[data-ujc-cover]").style.marginTop).toBe("-3px")
+
+  test.each([
+    ["plain", "fix: a title"],
+    ["with code right after its type", "fix: <code>.ws</code> routes"],
+  ])("%s, sits at the title's height", async (_, title) => expect(await marginTop(title)).toBe("-3px"))
+
+  test("not yet placed on the page, sits at the title's height once it is", async () => expect(await marginTop("fix: a title", { box: -1820 })).toBe("-3px"))
+
+  test("whose first word wraps to its second line, is not moved up a line", async () => expect(await marginTop("fix: aVeryLongFirstWord", { text: 27 })).toBe("0px"))
 })
