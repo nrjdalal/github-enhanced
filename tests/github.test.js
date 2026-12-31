@@ -441,6 +441,16 @@ describe("GitHub's Switch repository menu", () => {
     expect(seen()).toEqual(["Hidden 1", "website"])
   })
 
+  test("in a search Hidden is a heading that GitHub's arrow keys skip, and a button again once it is cleared", async () => {
+    const { document, search } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    const button = () => document.querySelector("[data-ujc-hidden] button")
+    expect(button().disabled).toBe(false)
+    await search("website", ["octo-org/website"])
+    expect(button().disabled).toBe(true)
+    await search("", ["octo-org/cli", "octo-org/website"])
+    expect(button().disabled).toBe(false)
+  })
+
   test("a click on Hidden after another tab has shown them all brings them back, with no error", async () => {
     const { errors, flip, seen, window } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
     window.localStorage.setItem("ujc-hidden", "{}")
