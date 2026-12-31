@@ -473,8 +473,15 @@
   const TYPES = new Set(["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"])
   const TYPE = /^(\w+)(?:\(([^)]+)\))?(!)?:\s+/
   const TICKET = /^()([A-Z][A-Z0-9]*-\d+)():\s+/
+  // A title's texts, its labels aside
+  const texts = (title) => {
+    const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement.closest("[data-ujc-type]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
+    const found = []
+    while (walker.nextNode()) found.push(walker.currentNode)
+    return found
+  }
   const titleText = (title) => {
-    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.parentElement.closest("[data-ujc-type]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) }).nextNode()
+    const [text] = texts(title)
     return [text, ...(text?.nodeValue.match(TYPE) ?? text?.nodeValue.match(TICKET) ?? [])]
   }
   const typeLabel = (title) => {
@@ -549,8 +556,17 @@
       fit(title, cover)
     }
   }
+  const textTop = (box, node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getClientRects()[0]?.top - box.getBoundingClientRect().top
+  }
   const fit = (title, cover) => {
     const [text, prefix] = titleText(title)
+    const shown = texts(title)
+    // The cover is the title's clone, so their texts pair up; each is measured in its own box, since a new cover has no place on the page yet. A text the label left empty has no box, and a gap of half a line or more means the two wrap differently
+    const dy = texts(cover).values().map((node, i) => shown[i] && textTop(title, shown[i]) - textTop(cover, node)).find((gap) => Math.abs(gap) < 12)
+    cover.style.setProperty("margin-top", `${dy ?? 0}px`)
     const labels = [...cover.querySelectorAll("[data-ujc-type]")]
     if (!prefix || !labels.length) return
     const range = document.createRange()
