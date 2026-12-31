@@ -113,27 +113,16 @@ header a[href="/"] > svg.octicon-mark-github > path {
   display: none;
 }
 
-/* The ▾ is drawn before GitHub's separator, which is the row's ::after */
-li[data-ujc-owner] {
-  display: inline-flex;
-  align-items: center;
-}
-
-li[data-ujc-owner]::after {
-  order: 1;
-}
-
+/* GitHub measures the link and the row to decide when to fold the owner away, so the first ▾ is part of the link and the row's layout stays GitHub's */
 [data-ujc-switch],
-li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
-  order: 1;
-  flex: none;
+li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   width: 20px;
   height: 32px;
   padding: 0;
   border: 0;
   border-radius: 0 6px 6px 0;
   background: none;
-  color: var(--button-invisible-iconColor-rest);
+  vertical-align: top;
   cursor: pointer;
 }
 
@@ -147,18 +136,19 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
 }
 
 [data-ujc-switch]::before,
-li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
+li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   content: "";
-  display: block;
+  display: inline-block;
+  width: 20px;
   height: 32px;
   background-color: var(--button-invisible-iconColor-rest);
   mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"%3E%3Cpath d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/%3E%3C/svg%3E') center / 16px no-repeat;
 }
 
-/* GitHub stacks the owner over the repo here, with no room for a button */
+/* A phone's row has little room; both ▾ hide together, since the row overflows with only one of them shown */
 @media (max-width: 543.98px) {
   [data-ujc-switch],
-  li[data-ujc-owner]::before {
+  li[data-ujc-owner] > a::after {
     display: none !important;
   }
 }
@@ -174,6 +164,10 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch]))::before {
   background-color: var(--overlay-bgColor);
   box-shadow: var(--shadow-floating-small);
   color: var(--fgColor-default);
+}
+
+[data-ujc-accounts][inert] {
+  opacity: 0.6;
 }
 
 [data-ujc-accounts] > * {

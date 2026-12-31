@@ -656,26 +656,28 @@
     return fetch(path, { ...init, headers }).then((res) => res.json())
   }
   const signIn = (name) => `/login?${new URLSearchParams({ add_account: "1", ...(name && { login: name }), return_to: location.href })}`
-  // The session ids of the other signed-in accounts by name, null for one GitHub asks to sign in again
+  // The session ids of the other signed-in accounts by name, none for one GitHub asks to sign in again
   let sessions
   const loadSessions = () => {
-    sessions = github("/_side-panels/user.json").then(({ stashedAccounts }) => new Map(stashedAccounts.map(({ login, userSessionId }) => [login, userSessionId ?? null])))
+    if (sessions) return
+    sessions = github("/_side-panels/user.json").then(({ stashedAccounts }) => new Map(stashedAccounts.filter(({ login }) => login).map(({ login, userSessionId }) => [login, userSessionId])))
     sessions.then(
       (map) => {
-        localStorage.setItem(ACCOUNTS, JSON.stringify([...map.keys()]))
+        localStorage.setItem(ACCOUNTS, JSON.stringify([login(), ...map.keys()]))
         fillAccounts([...map.keys()])
       },
       () => (sessions = undefined),
     )
   }
   const switchTo = async (name) => {
+    accounts.inert = true
     const id = await sessions?.then((map) => map.get(name), () => {})
     const body = new FormData()
     body.append("user_session_id", id)
     body.append("from", "nav_panel")
-    const { success, redirect_to } = id ? await github("/switch_account", { method: "POST", body }).catch(() => ({})) : {}
+    const { success, redirect_to } = (id ? await github("/switch_account", { method: "POST", body }).catch(() => {}) : undefined) ?? {}
     if (success) location.reload()
-    else location.assign(redirect_to?.startsWith("https://") ? redirect_to : signIn(name))
+    else location.assign(/^https:\/\//.test(redirect_to) ? redirect_to : signIn(name))
   }
 
   const accounts = document.createElement("div")
@@ -701,28 +703,35 @@
     const add = document.createElement("a")
     add.href = signIn()
     add.textContent = "Add account"
+    const focused = accounts.contains(document.activeElement) && document.activeElement.textContent
     accounts.replaceChildren(...rows, add)
+    if (focused) [...accounts.children].find((row) => row.textContent === focused)?.focus()
   }
   accounts.addEventListener("beforetoggle", (event) => {
     if (event.newState !== "open") return
+    accounts.inert = false
     fillAccounts(JSON.parse(localStorage.getItem(ACCOUNTS) ?? "[]"))
-    if (!sessions) loadSessions()
+    loadSessions()
   })
 
   let hydration
   const ownerSwitch = () => {
     const li = document.querySelector(".GlobalNav nav[aria-label='Breadcrumbs'] li:first-child")
     if (!li) return
-    const owner = li.querySelector(":scope > a")?.getAttribute("href")
+    const link = li.querySelector(":scope > a")
+    const owner = link?.getAttribute("href")
     const repo = li.nextElementSibling?.querySelector("a")?.getAttribute("href")
     const shown = Boolean(login() && /^\/[^/]+$/.test(owner) && repo?.startsWith(`${owner}/`))
     li.toggleAttribute("data-ujc-owner", shown)
     const button = li.querySelector("[data-ujc-switch]")
     if (!shown) return button?.remove()
-    if (button) return
+    if (button) {
+      if (button.previousSibling !== link) link.after(button)
+      return
+    }
     // React rebuilds the whole header when it finds a node it did not render, so until it has taken over the row, CSS alone draws the ▾
     clearTimeout(hydration)
-    if (!Object.keys(li).some((key) => key.startsWith("__reactFiber$"))) return (hydration = setTimeout(schedule, 200))
+    if (!hydrated(li)) return (hydration = setTimeout(schedule, 200))
     if (!accounts.isConnected) document.body.append(accounts)
     const caret = document.createElement("button")
     caret.type = "button"
@@ -730,7 +739,7 @@
     caret.setAttribute("aria-label", "Switch account")
     caret.popoverTargetElement = accounts
     caret.addEventListener("pointerenter", loadSessions)
-    li.append(caret)
+    link.after(caret)
   }
 
   const apply = () => {

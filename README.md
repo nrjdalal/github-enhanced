@@ -18,7 +18,7 @@ The GitHub mark becomes a home button styled like the menu button.
 
 ### Switch account
 
-A repo's owner in the header gets a ▾, as GitHub gives the repo. Its menu lists the accounts signed in to this browser; a pick switches to it and loads the same page again. An account whose session has ended goes to its sign-in page, and Add account signs in to one more. It makes the same requests as the switcher in GitHub's own avatar menu, which GitHub does not document, so a change there can stop it; a pick then opens the sign-in page. It is hidden on a phone-wide window, where GitHub stacks the owner over the repo.
+A repo's owner in the header gets a ▾, as GitHub gives the repo. Its menu lists the accounts signed in to this browser; a pick switches to it and loads the same page again. An account whose session has ended goes to its sign-in page, and Add account signs in to one more. It makes the same requests as the switcher in GitHub's own avatar menu, which GitHub does not document, so a change there can stop it; a pick then opens the sign-in page. It is hidden on a window under 544 px wide, where the row has little room.
 
 <img src="assets/switch-account.png" alt="The menu beside a repo's owner with the current account checked, two more accounts and Add account" width="440">
 
@@ -121,7 +121,7 @@ Or write it to `config.jsonc` in the extension's folder, which git ignores: with
 - `tickets` maps a ticket key's project to the URL its outline links to, `{key}` standing for the whole key (`PROJ-123`) and `{n}` for its number. A key in a title's scope (`fix(proj-123): …`) or at its start (`PROJ-123: …`) shows uppercased either way, and links, in a new tab, once its project is listed.
 - `repository.tabs` lists the repo tabs kept in the bar, in order, by their ids: `code`, `issues`, `pull-requests`, `agents`, `discussions`, `actions`, `projects`, `wiki`, `security-and-quality`, `insights`, `settings`. Leave it out to keep GitHub's own tab bar.
 
-The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown.
+The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown. The account menu's names are kept there as well, never a session id, and stay after you sign out.
 
 ## Updates
 
