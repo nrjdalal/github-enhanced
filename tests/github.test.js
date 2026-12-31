@@ -195,8 +195,11 @@ describe("the owner menu beside a repo's owner", () => {
     const menu = document.querySelector("[data-ujc-owners]")
     const toggle = (newState) => menu?.dispatchEvent(Object.assign(new window.Event("beforetoggle"), { newState }))
     toggle("open")
-    return { caret, li, menu, pass, recent: () => JSON.parse(window.localStorage.getItem("ujc-owners") ?? "[]"), toggle, window }
+    const links = () => [...menu.querySelectorAll("a")].map((row) => row.getAttribute("href"))
+    const visited = () => JSON.parse(window.localStorage.getItem("ujc-repositories") ?? "[]")
+    return { caret, li, links, menu, pass, recent: () => JSON.parse(window.localStorage.getItem("ujc-owners") ?? "[]"), toggle, visited, window }
   }
+  const repos = (...ids) => ids.map((id) => [id, "repo"])
   const rows = (menu) => [...menu.children].map((row) => (row.tagName === "HR" ? "-" : row.textContent))
 
   test("lists the pinned owners by their labels, then the others visited, and checks the current one", async () => {
@@ -258,6 +261,71 @@ describe("the owner menu beside a repo's owner", () => {
     expect(window.document.querySelector("[data-ujc-switch]")).not.toBeNull()
   })
 
+  test("each owner opens its repository visited last, an owner with none its page, and a pin in another case the same", async () => {
+    const storage = { "github-enhanced-config": { sidebar: { allRepositories: [{ GitHub: "Hub" }, "octocat"] } }, "ujc-owners": ["shadcn", "vercel"], "ujc-repositories": repos("vercel/next.js", "github/docs", "vercel/ai", "github/cli") }
+    const { links, menu } = await open({ storage })
+    expect(rows(menu)).toEqual(["Hub", "octocat", "-", "shadcn", "vercel"])
+    expect(links()).toEqual(["/github/docs", "/octocat", "/shadcn", "/vercel/next.js"])
+    expect([...menu.querySelectorAll("a")].map((row) => row.getAttribute("aria-label"))).toEqual(["Hub: docs", null, null, "vercel: next.js"])
+  })
+
+  test("the current owner's row opens the repository visited before the open one", async () => {
+    expect((await open({ storage: { "ujc-repositories": repos("octocat/hello", "octocat/spoon") } })).links()).toEqual(["/octocat/spoon"])
+    expect((await open()).links()).toEqual(["/octocat"])
+  })
+
+  test("a hidden repository is skipped for the next one", async () => {
+    const { links, toggle, window } = await open({ storage: { "ujc-hidden": { "octocat/spoon": "<svg></svg>" }, "ujc-repositories": repos("octocat/spoon", "octocat/fork") } })
+    expect(links()).toEqual(["/octocat/fork"])
+    window.localStorage.setItem("ujc-hidden", "{}")
+    toggle("open")
+    expect(links()).toEqual(["/octocat/spoon"])
+  })
+
+  test("a visit in another tab counts", async () => {
+    const { links, toggle, window } = await open()
+    window.localStorage.setItem("ujc-repositories", JSON.stringify(repos("octocat/spoon")))
+    toggle("open")
+    expect(links()).toEqual(["/octocat/spoon"])
+  })
+
+  test.each([
+    ["no icon", "", "repo"],
+    ["a lock", '<svg class="octicon octicon-lock"></svg>', "repo-locked"],
+    ["a fork's icon", '<svg class="octicon octicon-repo-forked"></svg>', "repo-forked"],
+  ])("a visit to a repository with %s in the header comes first, once", async (_, svg, icon) => {
+    const body = header("octocat", "hello").replace(">hello<", `>${svg}hello<`)
+    const { visited } = await open({ body, storage: { "ujc-repositories": repos("octocat/spoon", "octocat/hello") } })
+    expect(visited()).toEqual([["octocat/hello", icon], ["octocat/spoon", "repo"]])
+  })
+
+  test("10 repositories of an owner are kept, and 200 in all", async () => {
+    const names = Array.from({ length: 199 }, (_, i) => `owner-${i}/x`)
+    const { visited } = await open({ storage: { "ujc-repositories": repos(...[..."abcdefghijkl"].map((name) => `octocat/${name}`), ...names) } })
+    const ids = visited().map(([id]) => id)
+    expect(ids.slice(0, 11)).toEqual(["octocat/hello", ...[..."abcdefghi"].map((name) => `octocat/${name}`), "owner-0/x"])
+    expect(ids.length).toBe(200)
+  })
+
+  test("a repository GitHub answers with 404 is no longer kept", async () => {
+    const storage = { "ujc-owners": ["vercel"], "ujc-repositories": repos("vercel/gone", "vercel/next.js") }
+    const { pass, visited, window } = await open({ body: "", path: "/vercel/gone", storage })
+    const answer = (responseStatus) => (window.performance.getEntriesByType = () => [{ name: "https://github.com/vercel/gone?tab=readme", responseStatus }])
+    answer(200)
+    await pass()
+    expect(visited().length).toBe(2)
+    answer(404)
+    await pass()
+    expect(visited()).toEqual(repos("vercel/next.js"))
+  })
+
+  test("a pick is kept again only once its page opens, so an old name goes", async () => {
+    const { menu, visited } = await open({ storage: { "ujc-owners": ["vercel"], "ujc-repositories": repos("vercel/old", "vercel/next.js") } })
+    menu.hidePopover = () => {}
+    menu.lastElementChild.click()
+    expect(visited()).toEqual(repos("octocat/hello", "vercel/next.js"))
+  })
+
   test("the button waits for React, and only a repo's owner gets one", async () => {
     const waiting = await open({ hydrated: false })
     expect(waiting.li.hasAttribute("data-ujc-owner")).toBe(true)
@@ -269,6 +337,7 @@ describe("the owner menu beside a repo's owner", () => {
     expect(signedOut.li.hasAttribute("data-ujc-owner")).toBe(false)
     expect(signedOut.caret).toBeNull()
     expect(signedOut.recent()).toEqual([])
+    expect(signedOut.visited()).toEqual([])
   })
 
   test("one button stays right after the owner's link, and goes when the row is no longer a repo's", async () => {
@@ -300,8 +369,9 @@ describe("GitHub's Switch repository menu", () => {
     `<div role="dialog"><div data-component="SelectPanel"><h1 data-component="SelectPanel.Title">${title}</h1><span><input></span><ul role="listbox">${rows.join("")}</ul></div></div>`
   const FIVE = [row("octo-org/cli", { selected: true }), row("octo-org/website"), row("octo-org/Docs"), row("octo-org/changelog"), row("octo-org/api-server")]
   const settle = () => Bun.sleep(20)
-  const open = async (rows = FIVE, { kept, title } = {}) => {
-    const { window, document } = load("", { path: "/octo-org/cli", storage: kept ? { "ujc-hidden": kept } : {} })
+  const open = async (rows = FIVE, { kept, recent = "", title } = {}) => {
+    const repos = recent.split(" ").filter(Boolean).map((name) => [`octo-org/${name}`, "repo-forked"])
+    const { window, document } = load("", { path: "/octo-org/cli", storage: { "ujc-repositories": repos, ...(kept && { "ujc-hidden": kept }) } })
     // No frame is painted here, so whatever shows is there before the next one
     window.requestAnimationFrame = () => 0
     const errors = []
@@ -346,7 +416,7 @@ describe("GitHub's Switch repository menu", () => {
       kept: () => Object.keys(JSON.parse(window.localStorage.getItem("ujc-hidden"))),
       list,
       // What the eye sees, top to bottom, the current repository starred
-      seen: () => [...list.children].filter((li) => !li.hidden).map((li) => (li.querySelector("[data-component='ActionList.Item.Label']") ?? li).textContent + (li.getAttribute("aria-selected") === "true" ? "*" : "")),
+      seen: () => [...list.children].filter((li) => !li.hidden).map((li) => li.hasAttribute("data-ujc-divider") ? "-" : (li.querySelector("[data-component='ActionList.Item.Label']") ?? li).textContent + (li.getAttribute("aria-selected") === "true" ? "*" : "")),
       search: async (value, found) => {
         await type(value)
         await answer(found)
@@ -363,6 +433,88 @@ describe("GitHub's Switch repository menu", () => {
     const { document, seen } = await open(rows)
     expect(seen()).toEqual(names)
     expect([...document.querySelectorAll("li > button")].map((button) => button.getAttribute("aria-label"))).toEqual(names.map((name) => `Hide ${name.replace("*", "")}`))
+  })
+
+  // a to k and so on, the current one starred, in an order that is not A to Z
+  const letters = (names, current) => [...names].reverse().map((name) => row(`octo-org/${name}`, { selected: name === current }))
+
+  test.each([
+    ["1 repository, itself visited", "a", "a", "a", "a*"],
+    ["1 loaded, and 1 visited", "a", "a", "z", "z - a*"],
+    ["5, none visited", "abcde", "c", "", "a b c* d e"],
+    ["5, 1 visited", "abcde", "c", "c d", "d - a b c* e"],
+    ["5, all visited", "abcde", "c", "e d b a c", "e d b - a c*"],
+    ["11, none visited", "abcdefghijk", "c", "", "a b c* d e f g h i j"],
+    ["11, 1 visited", "abcdefghijk", "c", "k", "k - a b c* d e f g h i"],
+    ["11, 3 visited", "abcdefghijk", "c", "k a e", "k a e - b c* d f g h i"],
+    ["11, 5 visited", "abcdefghijk", "c", "c k a e b", "k a e - b c* d f g h i"],
+    ["26, the current one past the cut", "abcdefghijklmnopqrstuvwxyz", "x", "x z b m", "z b m - a c d e f g x*"],
+    ["26, none visited, the current one past the cut", "abcdefghijklmnopqrstuvwxyz", "x", "", "a b c d e f g h i x*"],
+    ["3 visited that GitHub did not load", "abcdefghijk", "c", "x y z", "x y z - a b c* d e f g"],
+  ])("with %s, shows the 3 visited last, then A to Z, 10 in all", async (_, names, current, recent, expected) => {
+    const { errors, list, seen } = await open(letters(names, current), { recent })
+    expect(seen().join(" ")).toBe(expected)
+    // GitHub's rows all stay in its list, for React
+    for (const name of names) expect(list.querySelectorAll(`[data-id="octo-org/${name}"]`).length).toBe(1)
+    expect(errors).toEqual([])
+  })
+
+  test("a hidden repository takes no recent place, and takes it again once shown", async () => {
+    const { eye, flip, seen } = await open(letters("abcdefghijk", "c"), { recent: "k a e b" })
+    await eye("Hide a")
+    expect(seen().join(" ")).toBe("k e b - c* d f g h i j Hidden 1")
+    await flip()
+    await eye("Show a")
+    expect(seen().join(" ")).toBe("k a e - b c* d f g h i")
+  })
+
+  test("with all but the recent ones hidden there is no divider", async () => {
+    const { document, eye, seen } = await open(letters("abc", "c"), { recent: "a b" })
+    await eye("Hide c")
+    expect(seen()).toEqual(["a", "b", "Hidden 1"])
+    expect(document.querySelector("[data-ujc-divider]")).toBeNull()
+  })
+
+  test("a search shows all it finds from A to Z, with no recent part, which is back once it is cleared", async () => {
+    const { search, seen } = await open(letters("abcdefghijkl", "l"), { kept: { "octo-org/b": "<svg></svg>" }, recent: "k z" })
+    expect(seen().join(" ")).toBe("k z - a c d e f g h l* Hidden 1")
+    await search("o", [..."abcdefghijkl"].map((name) => `octo-org/${name}`))
+    expect(seen().join(" ")).toBe("a c d e f g h i j k l* Hidden 1 b")
+    await search("", [..."abcdefghijkl"].map((name) => `octo-org/${name}`))
+    expect(seen().join(" ")).toBe("k z - a c d e f g h l* Hidden 1")
+  })
+
+  test("a recent repository GitHub did not load has its icon, and its row is GitHub's own once it is there", async () => {
+    const { document, list, seen, window } = await open(FIVE, { recent: "old" })
+    const old = () => [...document.querySelectorAll("[data-id='octo-org/old']")]
+    expect(old()[0].querySelector("svg").getAttribute("class")).toContain("octicon-repo-forked")
+    const went = []
+    window.location.assign = (url) => went.push(url)
+    old()[0].click()
+    expect(went).toEqual(["/octo-org/old"])
+    // Kept again only once its page opens, so a gone or renamed one goes
+    expect(window.localStorage.getItem("ujc-repositories")).toBe("[]")
+    window.localStorage.setItem("ujc-repositories", '[["octo-org/old", "repo"]]')
+    list.insertAdjacentHTML("beforeend", row("octo-org/old"))
+    await settle()
+    expect(old().map((li) => li.hasAttribute("data-ujc-unloaded"))).toEqual([false])
+    expect(seen()).toEqual(["old", "-", "api-server", "changelog", "cli*", "Docs", "website"])
+  })
+
+  test("what another tab opens or hides shows here at once", async () => {
+    const { seen, window } = await open(FIVE, { recent: "website" })
+    window.localStorage.setItem("ujc-repositories", '[["octo-org/Docs", "repo"], ["octo-org/website", "repo"]]')
+    window.localStorage.setItem("ujc-hidden", '{ "octo-org/website": "<svg></svg>" }')
+    window.dispatchEvent(new window.Event("storage"))
+    await settle()
+    expect(seen()).toEqual(["Docs", "-", "api-server", "changelog", "cli*", "Hidden 1"])
+  })
+
+  test("hiding the last row that shows goes on from the one before it, not from one past the cut", async () => {
+    const { document, eye } = await open(letters("abcdefghijkl", "a"))
+    document.querySelector("[aria-label='Hide j']").focus()
+    await eye("Hide j")
+    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/i")
   })
 
   test("a hidden repository moves into Hidden, closed until opened, and back when shown", async () => {

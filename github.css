@@ -229,6 +229,19 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   color: var(--fgColor-muted);
   line-height: 0;
   cursor: pointer;
+  opacity: 0;
+}
+
+/* GitHub marks a row this way for the arrow keys alone, not for the mouse or as the menu opens */
+li:is(:hover, [data-is-active-descendant="activated-directly"]) > [data-ujc-hide],
+[data-ujc-hide]:focus {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  [data-ujc-hide] {
+    opacity: 1;
+  }
 }
 
 [data-ujc-hide]:hover {
@@ -244,6 +257,12 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
 /* A long name wraps before the eye */
 li:has(> [data-ujc-hide]) [data-component="ActionList.Item.Label"] {
   margin-inline-end: 24px;
+}
+
+[data-ujc-divider] {
+  height: 1px;
+  margin: 8px 0;
+  background-color: var(--borderColor-muted);
 }
 
 [data-ujc-hidden] {
@@ -290,7 +309,7 @@ li:has(> [data-ujc-hide]) [data-component="ActionList.Item.Label"] {
   font-weight: 400;
 }
 
-[data-ujc-hidden] + li [data-component="ActionList.Item--DividerContainer"]::before {
+:is([data-ujc-divider], [data-ujc-hidden]) + li [data-component="ActionList.Item--DividerContainer"]::before {
   display: none;
 }
 
