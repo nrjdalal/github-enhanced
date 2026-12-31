@@ -16,6 +16,12 @@ The GitHub mark becomes a home button styled like the menu button.
 
 <img src="assets/navbar.png" alt="Navbar with the menu button and a home button side by side" width="440">
 
+### Switch owner
+
+A repo's owner in the header gets a ▾, as GitHub gives the repo, for a jump to another owner. Its menu lists the owners you pinned, the ones in `sidebar.allRepositories`, then the 7 users and orgs whose repos or profile you visited last. With nothing pinned, you come first. It is hidden on a window under 544 px wide, where the row has little room.
+
+<img src="assets/switch-owner.png" alt="The menu beside a repo's owner, light and dark: two pinned owners, a line, and the owners visited last" width="680">
+
 ### Repo tabs
 
 Off until you list tabs in `repository.tabs`. The tabs you list stay in the bar, in your order; the rest move under More at every width. Here `repository.tabs` is `["code", "actions", "issues", "pull-requests"]`.
@@ -111,11 +117,11 @@ Or write it to `config.jsonc` in the extension's folder, which git ignores: with
 ```
 
 - `sidebar.pullRequests` lists `owner/repo`, in order; each links to your open pull requests there (Authored by me), or to all its pull requests when you are signed out, and shows as the repo's name, or as the label you give it with `{ "owner/repo": "Label" }`.
-- `sidebar.allRepositories` lists users and orgs, in order; each links to its repositories and shows as its name, or as the label you give it with `{ "name": "Label" }`. Whether a name is an org is learned once, from whether its `github.com/orgs/<name>` page exists, and kept in github.com's localStorage.
+- `sidebar.allRepositories` lists users and orgs, in order, and pins them in the owner menu too; each links to its repositories and shows as its name, or as the label you give it with `{ "name": "Label" }`. Whether a name is an org is learned once, from whether its `github.com/orgs/<name>` page exists, and kept in github.com's localStorage.
 - `tickets` maps a ticket key's project to the URL its outline links to, `{key}` standing for the whole key (`PROJ-123`) and `{n}` for its number. A key in a title's scope (`fix(proj-123): …`) or at its start (`PROJ-123: …`) shows uppercased either way, and links, in a new tab, once its project is listed.
 - `repository.tabs` lists the repo tabs kept in the bar, in order, by their ids: `code`, `issues`, `pull-requests`, `agents`, `discussions`, `actions`, `projects`, `wiki`, `security-and-quality`, `insights`, `settings`. Leave it out to keep GitHub's own tab bar.
 
-The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown.
+The config syncs through your browser profile. Avatars are kept in github.com's localStorage and refreshed after each dashboard load, so from the second visit on they paint with the page. The dashboard's last-visit copy is kept there too, as the page showed it when you left, tagged with your username: a copy saved by another account, or older than a week, is never shown. So are the names of the last 20 owners you visited, for the owner menu, and they stay after you sign out.
 
 ## Updates
 

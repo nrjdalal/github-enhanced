@@ -8,11 +8,11 @@ const DAY = 24 * HOUR
 const STAMP = new Intl.DateTimeFormat("en-AE", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 
 // Runs the content script on a page holding this body, as github.com's home page does
-const load = (body, { path = "/", storage = {}, idle } = {}) => {
+const load = (body, { path = "/", storage = {}, idle, user = "octocat" } = {}) => {
   const window = new Window({ url: `https://github.com${path}` })
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, JSON.stringify(value))
   window.requestIdleCallback = idle ?? (() => {})
-  window.document.head.innerHTML = '<meta name="user-login" content="octocat">'
+  window.document.head.innerHTML = `<meta name="user-login" content="${user}">`
   window.document.body.innerHTML = body
   const ticks = []
   window.setInterval = (tick) => ticks.push(tick)
@@ -174,4 +174,120 @@ describe("the cover of a list title", () => {
   test("not yet placed on the page, sits at the title's height once it is", async () => expect(await marginTop("fix: a title", { box: -1820 })).toBe("-3px"))
 
   test("whose first word wraps to its second line, is not moved up a line", async () => expect(await marginTop("fix: aVeryLongFirstWord", { text: 27 })).toBe("0px"))
+})
+
+describe("the owner menu beside a repo's owner", () => {
+  const header = (owner, repo) =>
+    `<header class="GlobalNav"><nav aria-label="Breadcrumbs"><ol><li><a href="/${owner}">${owner}</a></li>${repo ? `<li><a href="/${owner}/${repo}">${repo}</a></li>` : ""}</ol></nav></header>`
+  const pins = { "github-enhanced-config": { sidebar: { allRepositories: ["octocat", { github: "GitHub" }] } } }
+  // React has taken over the header, which it marks on each node
+  const open = async ({ body = header("octocat", "hello"), hydrated = true, path = "/octocat/hello", storage, user } = {}) => {
+    const { document, window } = load(body, { path, storage, user })
+    const li = document.querySelector("li")
+    // Any change in the page runs the script's next pass
+    const pass = async () => {
+      document.body.append(document.createElement("i"))
+      await Bun.sleep(40)
+    }
+    if (li && hydrated) li.__reactFiber$test = {}
+    await pass()
+    const caret = document.querySelector("[data-ujc-switch]")
+    const menu = document.querySelector("[data-ujc-owners]")
+    const toggle = (newState) => menu?.dispatchEvent(Object.assign(new window.Event("beforetoggle"), { newState }))
+    toggle("open")
+    return { caret, li, menu, pass, recent: () => JSON.parse(window.localStorage.getItem("ujc-owners") ?? "[]"), toggle, window }
+  }
+  const rows = (menu) => [...menu.children].map((row) => (row.tagName === "HR" ? "-" : row.textContent))
+
+  test("lists the pinned owners by their labels, then the others visited, and checks the current one", async () => {
+    const { menu } = await open({ storage: { ...pins, "ujc-owners": ["shadcn", "github", "vercel"] } })
+    expect(rows(menu)).toEqual(["octocat", "GitHub", "-", "shadcn", "vercel"])
+    expect([...menu.querySelectorAll("a")].map((row) => row.getAttribute("href"))).toEqual(["/octocat", "/github", "/shadcn", "/vercel"])
+    expect([...menu.querySelectorAll("[aria-current]")].map((row) => row.textContent)).toEqual(["octocat"])
+  })
+
+  test("with nothing pinned you come first, and with nothing visited there is no line", async () => {
+    const { menu } = await open()
+    expect(rows(menu)).toEqual(["octocat"])
+  })
+
+  test("shows the 7 visited last", async () => {
+    const { menu } = await open({ storage: { "ujc-owners": [..."abcdefghi"] } })
+    expect(rows(menu)).toEqual(["octocat", "-", ..."abcdefg"])
+  })
+
+  test("a visit to a repo moves its owner to the front, once, and a pinned owner is not kept", async () => {
+    const visited = await open({ body: header("vercel", "next.js"), path: "/vercel/next.js", storage: { ...pins, "ujc-owners": ["shadcn", "vercel"] } })
+    expect(visited.recent()).toEqual(["vercel", "shadcn"])
+    expect(rows(visited.menu)).toEqual(["octocat", "GitHub", "-", "vercel", "shadcn"])
+    expect(visited.menu.querySelector("[aria-current]").textContent).toBe("vercel")
+    expect((await open({ storage: pins })).recent()).toEqual([])
+  })
+
+  test("a pin in another case is the same owner", async () => {
+    const storage = { "github-enhanced-config": { sidebar: { allRepositories: ["Vercel"] } }, "ujc-owners": ["vercel"] }
+    const { menu } = await open({ body: header("vercel", "next.js"), path: "/vercel/next.js", storage })
+    expect(rows(menu)).toEqual(["Vercel"])
+    expect(menu.querySelector("[aria-current]").textContent).toBe("Vercel")
+  })
+
+  test("a pick closes the menu, so Back shows it closed", async () => {
+    const { menu } = await open({ storage: pins })
+    let closed = 0
+    // happy-dom has no popovers
+    menu.hidePopover = () => closed++
+    menu.querySelector("a").click()
+    expect(closed).toBe(1)
+  })
+
+  test("a visit to a profile counts, a page that is no owner's does not", async () => {
+    const meta = '<meta property="profile:username" content="shadcn">'
+    expect((await open({ body: meta, path: "/Shadcn" })).recent()).toEqual(["shadcn"])
+    expect((await open({ body: meta, path: "/notifications" })).recent()).toEqual([])
+    expect((await open({ body: header("settings"), path: "/settings" })).recent()).toEqual([])
+  })
+
+  test("a full storage loses the visit alone, not the page's other parts", async () => {
+    const { caret, pass, window } = await open({ body: header("vercel", "next.js"), path: "/vercel/next.js", storage: pins })
+    caret.remove()
+    const setItem = () => {
+      throw new Error("QuotaExceededError")
+    }
+    Object.defineProperty(window, "localStorage", { value: { getItem: () => null, setItem } })
+    await pass()
+    expect(window.document.querySelector("[data-ujc-switch]")).not.toBeNull()
+  })
+
+  test("the button waits for React, and only a repo's owner gets one", async () => {
+    const waiting = await open({ hydrated: false })
+    expect(waiting.li.hasAttribute("data-ujc-owner")).toBe(true)
+    expect(waiting.caret).toBeNull()
+    const profile = await open({ body: header("octocat") })
+    expect(profile.li.hasAttribute("data-ujc-owner")).toBe(false)
+    expect(profile.caret).toBeNull()
+    const signedOut = await open({ user: "" })
+    expect(signedOut.li.hasAttribute("data-ujc-owner")).toBe(false)
+    expect(signedOut.caret).toBeNull()
+    expect(signedOut.recent()).toEqual([])
+  })
+
+  test("one button stays right after the owner's link, and goes when the row is no longer a repo's", async () => {
+    const { caret, li, pass, window } = await open()
+    await pass()
+    expect([...li.querySelectorAll("[data-ujc-switch]")]).toEqual([caret])
+    li.prepend(caret)
+    await pass()
+    expect(caret.previousSibling).toBe(li.querySelector("a"))
+    li.nextElementSibling.remove()
+    await pass()
+    expect(window.document.querySelector("[data-ujc-switch]")).toBeNull()
+    expect(li.hasAttribute("data-ujc-owner")).toBe(false)
+  })
+
+  test("the button says whether its menu is open, which keeps the name and the ▾ lit", async () => {
+    const { caret, toggle } = await open()
+    expect(caret.getAttribute("aria-expanded")).toBe("true")
+    toggle("closed")
+    expect(caret.getAttribute("aria-expanded")).toBe("false")
+  })
 })
