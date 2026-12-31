@@ -297,7 +297,7 @@ describe("GitHub's Switch repository menu", () => {
   const row = (id, { selected = false } = {}) =>
     `<li tabindex="-1" role="option" aria-selected="${selected}" data-id="${id}"><div><span data-component="ActionList.LeadingVisual"><svg class="octicon-repo"></svg></span><span data-component="ActionList.Item.Label">${id.split("/")[1]}</span></div></li>`
   const menu = (rows, title = "Switch repository") =>
-    `<div role="dialog"><div data-component="SelectPanel"><h1 data-component="SelectPanel.Title">${title}</h1><input><ul role="listbox">${rows.join("")}</ul></div></div>`
+    `<div role="dialog"><div data-component="SelectPanel"><h1 data-component="SelectPanel.Title">${title}</h1><span><input></span><ul role="listbox">${rows.join("")}</ul></div></div>`
   const FIVE = [row("octo-org/cli", { selected: true }), row("octo-org/website"), row("octo-org/Docs"), row("octo-org/changelog"), row("octo-org/api-server")]
   const settle = () => Bun.sleep(20)
   const open = async (rows = FIVE, { kept, title } = {}) => {
@@ -314,7 +314,30 @@ describe("GitHub's Switch repository menu", () => {
       step()
       await settle()
     }
+    const type = (value) =>
+      act(() => {
+        input.value = value
+        input.dispatchEvent(new window.Event("input", { bubbles: true }))
+        // GitHub marks the box around the input, and puts a spinner in it, until it has the answer
+        input.parentElement.setAttribute("aria-busy", "true")
+        input.insertAdjacentHTML("afterend", "<svg></svg>")
+      })
+    const answer = (found) =>
+      act(() => {
+        input.parentElement.setAttribute("aria-busy", "false")
+        input.nextElementSibling.remove()
+        // The list goes when nothing is found
+        if (!found.length) {
+          list.replaceChildren()
+          return list.remove()
+        }
+        if (!list.isConnected) input.parentElement.after(list)
+        // React keeps the rows it still has and takes the others out
+        for (const li of [...list.querySelectorAll("li[role='option']:not([data-ujc-unloaded])")]) if (!found.includes(li.getAttribute("data-id"))) li.remove()
+        for (const id of found) if (!list.querySelector(`[data-id="${id}"]`)) list.insertAdjacentHTML("beforeend", row(id))
+      })
     return {
+      answer,
       document,
       errors,
       eye: (name) => act(() => document.querySelector(`[aria-label="${name}"]`).click()),
@@ -324,14 +347,11 @@ describe("GitHub's Switch repository menu", () => {
       list,
       // What the eye sees, top to bottom, the current repository starred
       seen: () => [...list.children].filter((li) => !li.hidden).map((li) => (li.querySelector("[data-component='ActionList.Item.Label']") ?? li).textContent + (li.getAttribute("aria-selected") === "true" ? "*" : "")),
-      search: (value, found) =>
-        act(() => {
-          input.value = value
-          input.dispatchEvent(new window.Event("input", { bubbles: true }))
-          // React keeps the rows it still has and takes the others out
-          for (const li of [...list.querySelectorAll("li[role='option']:not([data-ujc-unloaded])")]) if (!found.includes(li.getAttribute("data-id"))) li.remove()
-          for (const id of found) if (!list.querySelector(`[data-id="${id}"]`)) list.insertAdjacentHTML("beforeend", row(id))
-        }),
+      search: async (value, found) => {
+        await type(value)
+        await answer(found)
+      },
+      type,
       window,
     }
   }
@@ -398,15 +418,35 @@ describe("GitHub's Switch repository menu", () => {
     expect(seen()).toEqual(["cli", "Hidden 2"])
   })
 
-  test("until GitHub answers a search, a hidden one shows only when its name matches; then every one it found does", async () => {
-    const { search, seen } = await open(FIVE, { kept: { "octo-org/Docs": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
-    const all = ["octo-org/cli", "octo-org/website", "octo-org/Docs", "octo-org/changelog", "octo-org/api-server"]
-    await search("doc", all)
+  test("until GitHub answers a search, a hidden one shows only when its name matches", async () => {
+    const { input, seen, type, window } = await open(FIVE, { kept: { "octo-org/Docs": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
+    // GitHub marks its loading a few frames after the letter
+    input.value = "doc"
+    input.dispatchEvent(new window.Event("input", { bubbles: true }))
+    expect(seen()).not.toContain("website")
+    await type("doc")
     expect(seen()).toEqual(["api-server", "changelog", "cli*", "Hidden 1", "Docs"])
-    await search("web site", all)
+    await type("web site")
     expect(seen()).toEqual(["api-server", "changelog", "cli*"])
+  })
+
+  test.each([
+    ["other rows before", "e", ["octo-org/website", "octo-org/cli"]],
+    ["the same rows before", "web", ["octo-org/website"]],
+    ["no rows before", "zzz", []],
+  ])("a hidden one GitHub finds by more than its name shows, with %s", async (_, first, rows) => {
+    const { search, seen } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    await search(first, rows)
     await search("web site", ["octo-org/website"])
     expect(seen()).toEqual(["Hidden 1", "website"])
+  })
+
+  test("a click on Hidden after another tab has shown them all brings them back, with no error", async () => {
+    const { errors, flip, seen, window } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    window.localStorage.setItem("ujc-hidden", "{}")
+    await flip()
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
+    expect(errors).toEqual([])
   })
 
   test("rows GitHub adds in their place are all added again, in the order they read, which the arrow keys follow", async () => {
