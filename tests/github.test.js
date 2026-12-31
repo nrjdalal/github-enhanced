@@ -304,6 +304,8 @@ describe("GitHub's Switch repository menu", () => {
     const { window, document } = load("", { path: "/octo-org/cli", storage: kept ? { "ujc-hidden": kept } : {} })
     // No frame is painted here, so whatever shows is there before the next one
     window.requestAnimationFrame = () => 0
+    const errors = []
+    window.addEventListener("error", (event) => errors.push(event.message))
     document.body.innerHTML = menu(rows, title)
     await settle()
     const list = document.querySelector("ul")
@@ -314,6 +316,7 @@ describe("GitHub's Switch repository menu", () => {
     }
     return {
       document,
+      errors,
       eye: (name) => act(() => document.querySelector(`[aria-label="${name}"]`).click()),
       flip: () => act(() => document.querySelector("[data-ujc-hidden] button").click()),
       input,
@@ -395,6 +398,66 @@ describe("GitHub's Switch repository menu", () => {
     expect(seen()).toEqual(["cli", "Hidden 2"])
   })
 
+  test("until GitHub answers a search, a hidden one shows only when its name matches; then every one it found does", async () => {
+    const { search, seen } = await open(FIVE, { kept: { "octo-org/Docs": "<svg></svg>", "octo-org/website": "<svg></svg>" } })
+    const all = ["octo-org/cli", "octo-org/website", "octo-org/Docs", "octo-org/changelog", "octo-org/api-server"]
+    await search("doc", all)
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Hidden 1", "Docs"])
+    await search("web site", all)
+    expect(seen()).toEqual(["api-server", "changelog", "cli*"])
+    await search("web site", ["octo-org/website"])
+    expect(seen()).toEqual(["Hidden 1", "website"])
+  })
+
+  test("rows GitHub adds in their place are all added again, in the order they read, which the arrow keys follow", async () => {
+    const { document, list, window } = await open(["alpha", "beta", "gamma"].map((name) => row(`octo-org/${name}`)))
+    const added = []
+    new window.MutationObserver((records) => {
+      for (const { addedNodes, target } of records) if (target === list) added.push(...[...addedNodes].map((node) => node.getAttribute("data-id").split("/")[1]))
+    }).observe(list, { childList: true })
+    document.querySelector("[data-id='octo-org/gamma']").insertAdjacentHTML("beforebegin", row("octo-org/delta"))
+    await settle()
+    expect(added).toEqual(["delta", "alpha", "beta", "delta", "gamma"])
+  })
+
+  test("Hidden is closed again when the menu opens again", async () => {
+    const { document, flip } = await open(FIVE, { kept: { "octo-org/website": "<svg></svg>" } })
+    await flip()
+    document.body.innerHTML = ""
+    await settle()
+    document.body.innerHTML = menu(FIVE)
+    await settle()
+    expect(document.querySelector("[data-ujc-hidden] button").getAttribute("aria-expanded")).toBe("false")
+  })
+
+  test("a full storage hides nothing and logs no error", async () => {
+    const { errors, eye, seen, window } = await open()
+    const setItem = () => {
+      throw new Error("QuotaExceededError")
+    }
+    Object.defineProperty(window, "localStorage", { value: { getItem: () => null, setItem } })
+    await eye("Hide website")
+    expect(seen()).toEqual(["api-server", "changelog", "cli*", "Docs", "website"])
+    expect(errors).toEqual([])
+  })
+
+  test("from an eye, an arrow key goes on from its row", async () => {
+    const { document, list, window } = await open()
+    const got = []
+    list.addEventListener("keydown", (event) => got.push([event.key, event.target.getAttribute("data-id")]))
+    const eye = document.querySelector("[aria-label='Hide website']")
+    eye.focus()
+    eye.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }))
+    expect(got).toContainEqual(["ArrowUp", "octo-org/website"])
+  })
+
+  test("hiding the last row from the keyboard goes on from the one before it", async () => {
+    const { document, eye } = await open()
+    document.querySelector("[aria-label='Hide website']").focus()
+    await eye("Hide website")
+    expect(document.activeElement.getAttribute("data-id")).toBe("octo-org/Docs")
+  })
+
   test("neither a click on an eye nor Enter on it reaches GitHub's row", async () => {
     const { document, list, window } = await open()
     const reached = []
@@ -436,11 +499,12 @@ describe("GitHub's Switch repository menu", () => {
     ["a row in a group", [...FIVE.slice(1), `<li><ul>${FIVE[0]}</ul></li>`], "Switch repository"],
     ["another title", FIVE, "Select a repository"],
   ])("a menu with %s stays as GitHub made it", async (_, rows, title) => {
-    const { document, seen } = await open()
+    const { document, errors, seen } = await open()
     expect(seen()[0]).toBe("api-server")
     document.body.innerHTML = menu(rows, title)
     const before = document.body.innerHTML
     await settle()
     expect(document.body.innerHTML).toBe(before)
+    expect(errors).toEqual([])
   })
 })
