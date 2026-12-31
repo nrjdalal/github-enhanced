@@ -1,4 +1,4 @@
-// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu links the pinned owners and the 7 visited last, sorts GitHub's Switch repository menu A to Z and moves each repository hidden there into a closed Hidden group, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
+// Keeps a repo's tabs listed in repository.tabs in the bar, in that order, moving the rest under More; puts Home and Feed side by side, opens the signed-in account's repositories on a click on the sidebar's account avatar and adds Pull Requests (each repo in sidebar.pullRequests, linking to its Authored by me list, or to its pull requests when signed out) and All Repositories (each user or org in sidebar.allRepositories, linking to its repositories, an org found by whether its /orgs page exists) above "Top repositories" on the dashboard and in the ☰ menu, in static markup with avatars kept in localStorage, so they render at first paint, shows the Copilot box, Pull requests and Issues, Top repositories and the changelog from the last visit until GitHub's own load, then animates rows that moved, came or went under a blue progress line, swaps a repo's "All pull requests" heading for Pull requests, Authored by me, Merged by me and Review • 5/5 icon tabs, adding Merged by me and Review • 5/5 to its sidebar too, with the Pull Requests repos at its bottom, opens a repo's pull request lists sorted by last update unless the search names a sort, adds a copy URL button after an Actions run's title, puts a ▾ beside a repo's owner in the header whose menu links the pinned owners and the 7 visited last, each to its repository visited last, cuts GitHub's Switch repository menu to 10 rows, up to 3 visited last, then A to Z, and moves each repository hidden there into a closed Hidden group, hides the recent pushes banner for a base branch such as main, staging or canary, shows every relative time under 8 days old as minutes, hours, days or 1 week ago and an older one as its date and time, coloring by age those in a repo's file list, shows a commit or pull request title's Conventional Commits type as a colored label and its scope, or a leading ticket key, as an outline (a ticket key uppercased, and a link when tickets names its project) in commit lists, pull request lists and on a pull request, and on a pull request hides each sidebar box's "None yet" style line, keeping its title, fills Squash and merge's commit title with the pull request's title and number, indents a text box's line or selected lines on Tab and outdents them on Shift+Tab until Esc, folds or opens a changed file when its header bar is clicked anywhere but a button or link, and gives every file between the last Viewed click and a shift-clicked Viewed the same mark.
 ;(() => {
   const sortedUrl = (href) => {
     const url = new URL(href, location.href)
@@ -84,9 +84,13 @@
     "eye-closed": '<path d="M.143 2.31a.75.75 0 0 1 1.047-.167l14.5 10.5a.75.75 0 1 1-.88 1.214l-2.248-1.628C11.346 13.19 9.792 14 8 14c-1.981 0-3.67-.992-4.933-2.078C1.797 10.832.88 9.577.43 8.9a1.619 1.619 0 0 1 0-1.797c.353-.533.995-1.42 1.868-2.305L.31 3.357A.75.75 0 0 1 .143 2.31Zm1.536 5.622A.12.12 0 0 0 1.657 8c0 .021.006.045.022.068.412.621 1.242 1.75 2.366 2.717C5.175 11.758 6.527 12.5 8 12.5c1.195 0 2.31-.488 3.29-1.191L9.063 9.695A2 2 0 0 1 6.058 7.52L3.529 5.688a14.207 14.207 0 0 0-1.85 2.244ZM8 3.5c-.516 0-1.017.09-1.499.251a.75.75 0 1 1-.473-1.423A6.207 6.207 0 0 1 8 2c1.981 0 3.67.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.11.166-.248.365-.41.587a.75.75 0 1 1-1.21-.887c.148-.201.272-.382.371-.53a.119.119 0 0 0 0-.137c-.412-.621-1.242-1.75-2.366-2.717C10.825 4.242 9.473 3.5 8 3.5Z"/>',
     "git-merge": '<path d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/>',
     inbox: '<path d="M2.8 2.06A1.75 1.75 0 0 1 4.41 1h7.18c.7 0 1.333.417 1.61 1.06l2.74 6.395c.04.093.06.194.06.295v4.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-4.5c0-.101.02-.202.06-.295Zm1.61.44a.25.25 0 0 0-.23.152L1.887 8H4.75a.75.75 0 0 1 .6.3L6.625 10h2.75l1.275-1.7a.75.75 0 0 1 .6-.3h2.863L11.82 2.652a.25.25 0 0 0-.23-.152Zm10.09 7h-2.875l-1.275 1.7a.75.75 0 0 1-.6.3h-3.5a.75.75 0 0 1-.6-.3L4.375 9.5H1.5v3.75c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25Z"/>',
+    repo: '<path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>',
+    "repo-forked": '<path d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"/>',
+    "repo-locked": '<path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V1.5h-8a1 1 0 0 0-1 1v6.708A2.492 2.492 0 0 1 4.5 9h1.75a.75.75 0 0 1 0 1.5H4.5a1 1 0 1 0 0 2h1.75a.75.75 0 0 1 0 1.5H4.5A2.5 2.5 0 0 1 2 11.5v-9Z"/><path d="M9 10.168V9a3 3 0 1 1 6 0v1.168c.591.281 1 .884 1 1.582v2.5A1.75 1.75 0 0 1 14.25 16h-4.5A1.75 1.75 0 0 1 8 14.25v-2.5c0-.698.409-1.3 1-1.582ZM13.5 10V9a1.5 1.5 0 0 0-3 0v1Z"/>',
     smiley: '<path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm3.82 1.636a.75.75 0 0 1 1.038.175l.007.009c.103.118.22.222.35.31.264.178.683.37 1.285.37.602 0 1.02-.192 1.285-.371.13-.088.247-.192.35-.31l.007-.008a.75.75 0 0 1 1.222.87l-.022-.015c.02.013.021.015.021.015v.001l-.001.002-.002.003-.005.007-.014.019a2.066 2.066 0 0 1-.184.213c-.16.166-.338.316-.53.445-.63.418-1.37.638-2.127.629-.946 0-1.652-.308-2.126-.63a3.331 3.331 0 0 1-.715-.657l-.014-.02-.005-.006-.002-.003v-.002h-.001l.613-.432-.614.43a.75.75 0 0 1 .183-1.044ZM12 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm5.25 2.25.592.416a97.71 97.71 0 0 0-.592-.416Z"/>',
     verified: '<path d="m9.585.52.929.68c.153.112.331.186.518.215l1.138.175a2.678 2.678 0 0 1 2.24 2.24l.174 1.139c.029.187.103.365.215.518l.68.928a2.677 2.677 0 0 1 0 3.17l-.68.928a1.174 1.174 0 0 0-.215.518l-.175 1.138a2.678 2.678 0 0 1-2.241 2.241l-1.138.175a1.17 1.17 0 0 0-.518.215l-.928.68a2.677 2.677 0 0 1-3.17 0l-.928-.68a1.174 1.174 0 0 0-.518-.215L3.83 14.41a2.678 2.678 0 0 1-2.24-2.24l-.175-1.138a1.17 1.17 0 0 0-.215-.518l-.68-.928a2.677 2.677 0 0 1 0-3.17l.68-.928c.112-.153.186-.331.215-.518l.175-1.14a2.678 2.678 0 0 1 2.24-2.24l1.139-.175c.187-.029.365-.103.518-.215l.928-.68a2.677 2.677 0 0 1 3.17 0ZM7.303 1.728l-.927.68a2.67 2.67 0 0 1-1.18.489l-1.137.174a1.179 1.179 0 0 0-.987.987l-.174 1.136a2.677 2.677 0 0 1-.489 1.18l-.68.928a1.18 1.18 0 0 0 0 1.394l.68.927c.256.348.424.753.489 1.18l.174 1.137c.078.509.478.909.987.987l1.136.174a2.67 2.67 0 0 1 1.18.489l.928.68c.414.305.979.305 1.394 0l.927-.68a2.67 2.67 0 0 1 1.18-.489l1.137-.174a1.18 1.18 0 0 0 .987-.987l.174-1.136a2.67 2.67 0 0 1 .489-1.18l.68-.928a1.176 1.176 0 0 0 0-1.394l-.68-.927a2.686 2.686 0 0 1-.489-1.18l-.174-1.137a1.179 1.179 0 0 0-.987-.987l-1.136-.174a2.677 2.677 0 0 1-1.18-.489l-.928-.68a1.176 1.176 0 0 0-1.394 0ZM11.28 6.78l-3.75 3.75a.75.75 0 0 1-1.06 0L4.72 8.78a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L7 8.94l3.22-3.22a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/>',
   }
+  const octicon = (name) => `<svg class="octicon octicon-${name}" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`
   const AVATARS = "ujc-avatars"
   const avatarUrl = (owner) => `https://github.com/${owner}.png?size=32`
   const avatars = JSON.parse(localStorage.getItem(AVATARS) ?? "{}")
@@ -414,7 +418,7 @@
         a.setAttribute("aria-label", label)
         a.addEventListener("pointerenter", alignTip)
         a.addEventListener("focus", alignTip)
-        a.innerHTML = `<svg class="octicon octicon-${icon}" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[icon]}</svg>`
+        a.innerHTML = octicon(icon)
         nav.append(a)
       }
     }
@@ -589,7 +593,7 @@
     button.type = "button"
     button.setAttribute("data-ujc-copy", "")
     button.setAttribute("aria-label", "Copy URL")
-    const show = (icon) => (button.innerHTML = `<svg class="octicon octicon-${icon}" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[icon]}</svg>`)
+    const show = (icon) => (button.innerHTML = octicon(icon))
     show("copy")
     button.addEventListener("click", async () => {
       await navigator.clipboard.writeText(location.origin + location.pathname)
@@ -666,7 +670,7 @@
     true,
   )
 
-  // A repo's owner in the header gets the ▾ GitHub gives the repo; its menu links the owners pinned in sidebar.allRepositories, you when none is, then the 7 others visited last
+  // A repo's owner in the header gets the ▾ GitHub gives the repo; its menu links the owners pinned in sidebar.allRepositories, you when none is, then the 7 others visited last, each to its repository visited last
   const RECENT = "ujc-owners"
   const recent = () => JSON.parse(localStorage.getItem(RECENT) ?? "[]")
   const pinned = () => (config.sidebar?.allRepositories?.length ? entries(config.sidebar.allRepositories) : [[login()]])
@@ -678,6 +682,32 @@
     } catch {}
   }
 
+  // Each owner/name visited, the last one first, with its icon, for both menus: 10 for an owner, 200 in all
+  const VISITED = "ujc-repositories"
+  const visited = () => JSON.parse(localStorage.getItem(VISITED) ?? "[]")
+  const keepVisited = (repos) => {
+    try {
+      localStorage.setItem(VISITED, JSON.stringify(repos))
+    } catch {}
+  }
+  const visitRepo = (id, icon) => {
+    const repos = visited()
+    if (repos[0]?.[0] === id) return
+    const owner = id.slice(0, id.indexOf("/") + 1)
+    let count = 1
+    keepVisited([[id, icon], ...repos.filter(([other]) => other !== id && (!other.startsWith(owner) || ++count <= 10))].slice(0, 200))
+  }
+  const forgetRepo = (id) => {
+    const repos = visited()
+    const rest = repos.filter(([other]) => other !== id)
+    if (rest.length < repos.length) keepVisited(rest)
+  }
+  // An owner's visited ones but the one open now and the hidden ones
+  const recentRepos = (owner, open) => {
+    const kept = hidden()
+    return visited().filter(([id]) => id !== open && !(id in kept) && id.toLowerCase().startsWith(`${owner}/`.toLowerCase()))
+  }
+
   const owners = document.createElement("div")
   owners.setAttribute("data-ujc-owners", "")
   owners.setAttribute("aria-label", "Switch owner")
@@ -685,43 +715,54 @@
   owners.popover = "auto"
   owners.addEventListener("beforetoggle", (event) => {
     const button = document.querySelector("[data-ujc-switch]")
-    const open = event.newState === "open"
-    button?.setAttribute("aria-expanded", open)
-    if (!open) return
+    const opening = event.newState === "open"
+    button?.setAttribute("aria-expanded", opening)
+    if (!opening) return
     const current = button.previousSibling.getAttribute("href").slice(1)
+    const open = repoLink(button.parentElement).getAttribute("href").slice(1)
     const pins = pinned()
     const others = recent().filter((owner) => !isPinned(owner)).slice(0, 7)
     const rows = [...pins, ...others.map((owner) => [owner])].map(([owner, label]) => {
       const row = document.createElement("a")
-      row.href = `/${owner}`
+      const [[repo] = []] = recentRepos(owner, open)
+      row.href = `/${repo ?? owner}`
+      if (repo) row.setAttribute("aria-label", `${label ?? owner}: ${repo.split("/")[1]}`)
       row.append(avatar(owner), label ?? owner)
       if (owner.toLowerCase() === current.toLowerCase()) {
         row.setAttribute("aria-current", "true")
-        row.insertAdjacentHTML("beforeend", `<svg class="octicon octicon-check" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS.check}</svg>`)
+        row.insertAdjacentHTML("beforeend", octicon("check"))
       }
       return row
     })
     if (others.length) rows.splice(pins.length, 0, document.createElement("hr"))
     owners.replaceChildren(...rows)
   })
-  // The browser's Back shows the page as it was left, so a pick closes the menu
-  owners.addEventListener("click", () => owners.hidePopover())
+  // The browser's Back shows the page as it was left, so a pick closes the menu. The page it opens puts the repository back, under its new name when it has one
+  owners.addEventListener("click", (event) => {
+    forgetRepo(event.target.closest("a")?.getAttribute("href").slice(1))
+    owners.hidePopover()
+  })
 
+  const repoLink = (li) => li.nextElementSibling?.querySelector("a")
   let hydration
   const ownerSwitch = () => {
     if (!login()) return
+    const [page] = performance.getEntriesByType("navigation")
+    if (page?.responseStatus === 404) forgetRepo(new URL(page.name).pathname.slice(1))
     const profile = document.querySelector("meta[property='profile:username']")?.content
     if (profile && location.pathname.toLowerCase() === `/${profile}`.toLowerCase()) visit(profile)
     const li = document.querySelector(".GlobalNav nav[aria-label='Breadcrumbs'] li:first-child")
     if (!li) return
     const link = li.querySelector(":scope > a")
     const owner = link?.getAttribute("href")
-    const repo = li.nextElementSibling?.querySelector("a")?.getAttribute("href")
+    const repo = repoLink(li)?.getAttribute("href")
     const shown = Boolean(/^\/[^/]+$/.test(owner) && repo?.startsWith(`${owner}/`))
     li.toggleAttribute("data-ujc-owner", shown)
     const button = li.querySelector("[data-ujc-switch]")
     if (!shown) return button?.remove()
     visit(owner.slice(1))
+    const has = (icon) => repoLink(li).querySelector(`.octicon-${icon}`)
+    visitRepo(repo.slice(1), has("lock") ? "repo-locked" : has("repo-forked") ? "repo-forked" : "repo")
     if (button) {
       if (button.previousSibling !== link) link.after(button)
       return
@@ -738,7 +779,7 @@
     link.after(caret)
   }
 
-  // GitHub's Switch repository menu reads A to Z, and each row gets an eye that moves it into Hidden, a group at the bottom, closed until opened or searched
+  // GitHub's Switch repository menu shows up to 10 rows, the 3 visited last, then A to Z; a search shows all it finds. Each row gets an eye that moves it into Hidden, a group at the bottom, closed until opened or searched
   const HIDDEN = "ujc-hidden"
   const REPO = "li[role='option'][data-id*='/']"
   // Each hidden owner/name with its icon, for a row GitHub does not load
@@ -759,7 +800,7 @@
     const row = button.parentElement
     const kept = hidden()
     const id = idOf(row)
-    const section = [...row.parentElement.querySelectorAll(REPO)].filter((other) => idOf(other) in kept === id in kept)
+    const section = [...row.parentElement.querySelectorAll(REPO)].filter((other) => !other.hidden && idOf(other) in kept === id in kept)
     const at = section.indexOf(row)
     if (id in kept) delete kept[id]
     else kept[id] = iconOf(row).innerHTML
@@ -815,7 +856,11 @@
     labelOf(row).removeAttribute("id")
     labelOf(row).textContent = nameOf(row)
     iconOf(row).innerHTML = icon
-    const go = (event) => (event.metaKey || event.ctrlKey ? window.open(`/${id}`, "_blank") : location.assign(`/${id}`))
+    const go = (event) => {
+      forgetRepo(id)
+      if (event.metaKey || event.ctrlKey) window.open(`/${id}`, "_blank")
+      else location.assign(`/${id}`)
+    }
     row.addEventListener("click", go)
     row.addEventListener("keypress", go)
     return row
@@ -839,8 +884,18 @@
       loading = busy || undefined
     } else if (busy || loading) loading = busy
     const list = panel.querySelector("ul[role='listbox']")
-    const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-hidden], [data-ujc-unloaded]"))
-    if (!loaded.length || !loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) return
+    const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-divider], [data-ujc-hidden], [data-ujc-unloaded]"))
+    if (!loaded.length) return
+    if (!loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) {
+      // A row it does not know may come after it changed the list, so all it added goes and all it hid shows
+      for (const node of list.querySelectorAll("[data-ujc-divider], [data-ujc-hidden], [data-ujc-unloaded]")) node.remove()
+      for (const eye of list.querySelectorAll("[data-ujc-hide]")) {
+        eye.parentElement.hidden = false
+        eye.remove()
+      }
+      delete list.querySelector
+      return
+    }
     // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
     list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
     const kept = hidden()
@@ -849,23 +904,37 @@
       if (searching || ids.has(idOf(row))) row.remove()
       else ids.add(idOf(row))
     }
-    const owner = `${idOf(loaded[0]).split("/")[0]}/`
-    if (!searching) for (const id of Object.keys(kept)) if (id.startsWith(owner) && !ids.has(id)) list.append(unloadedRepo(loaded[0], id, kept[id]))
+    const [owner] = idOf(loaded[0]).split("/")
+    const isOpen = (row) => row.getAttribute("aria-selected") === "true"
+    const open = loaded.find(isOpen)
+    // Just after a search is cleared, its rows are still there and may lack the open one, which the header names
+    const current = open ? idOf(open) : document.querySelector("[data-ujc-owner] + li a")?.getAttribute("href").slice(1)
+    const recents = searching ? [] : recentRepos(owner, current).slice(0, 3)
+    const wanted = [...Object.entries(kept).filter(([id]) => id.startsWith(`${owner}/`)), ...recents.map(([id, icon]) => [id, octicon(icon)])]
+    if (!searching) for (const [id, icon] of wanted) if (!ids.has(id)) list.append(unloadedRepo(loaded[0], id, icon))
     const rows = [...list.querySelectorAll(REPO)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en"))
     const away = rows.filter((row) => idOf(row) in kept)
     // Until GitHub answers a search, its rows are the ones from before, so a hidden one shows only when its name matches
     const found = searching && loading !== false ? away.filter((row) => nameOf(row).toLowerCase().includes(query.trim().toLowerCase())) : away
+    const top = recents.map(([id]) => rows.find((row) => idOf(row) === id))
+    const rest = rows.filter((row) => !away.includes(row) && !top.includes(row))
+    const room = searching ? rest.length : 10 - top.length
+    // The open one always has a row, the last when its turn comes later
+    const at = rest.findIndex(isOpen)
+    const shown = rest.filter((_, i) => i === at || i < (at < room ? room : room - 1))
+    const cut = rest.filter((row) => !shown.includes(row))
     const added = rows.some((row) => !row.querySelector("[data-ujc-hide]"))
-    for (const row of rows) {
+    // In the order they read, since GitHub's arrow keys take rows in the order they show again
+    for (const row of [...top, ...shown, ...cut, ...away]) {
       const isAway = away.includes(row)
       const label = `${isAway ? "Show" : "Hide"} ${nameOf(row)}`
       let button = row.querySelector("[data-ujc-hide]")
       if (!button) row.append((button = repoEye()))
       if (button.getAttribute("aria-label") !== label) {
         button.setAttribute("aria-label", label)
-        button.innerHTML = `<svg class="octicon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS[isAway ? "eye" : "eye-closed"]}</svg>`
+        button.innerHTML = octicon(isAway ? "eye" : "eye-closed")
       }
-      row.hidden = isAway && !(opened && found.includes(row))
+      row.hidden = isAway ? !(opened && found.includes(row)) : cut.includes(row)
     }
     let group = list.querySelector("[data-ujc-hidden]")
     if (!found.length) group?.remove()
@@ -877,7 +946,15 @@
       const count = group.querySelector("span")
       if (count.textContent !== `${found.length}`) count.textContent = found.length
     }
-    const order = [...rows.filter((row) => !away.includes(row)), ...(found.length ? [group] : []), ...away]
+    const parted = top.length > 0 && shown.length > 0
+    let divider = list.querySelector("[data-ujc-divider]")
+    if (!parted) divider?.remove()
+    else if (!divider) {
+      list.append((divider = document.createElement("li")))
+      divider.setAttribute("data-ujc-divider", "")
+      divider.setAttribute("aria-hidden", "true")
+    }
+    const order = [...top, ...(parted ? [divider] : []), ...shown, ...cut, ...(found.length ? [group] : []), ...away]
     if (!next && !added && order.every((row, i) => row === list.children[i])) return
     const waiting = Boolean(sort)
     sort = { order, next: next ?? sort?.next }
@@ -892,6 +969,8 @@
     })
   }
   document.addEventListener("input", () => repoMenu(), true)
+  // Another tab hid, showed or opened a repository
+  addEventListener("storage", () => repoMenu())
   // From the row the arrow keys are on, Tab goes to its eye; from an eye, they go on from its row
   document.addEventListener(
     "keydown",
