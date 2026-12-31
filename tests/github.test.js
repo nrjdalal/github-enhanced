@@ -198,6 +198,22 @@ describe("the owner menu beside a repo's owner", () => {
     expect((await open({ storage: pins })).recent()).toEqual([])
   })
 
+  test("a pin in another case is the same owner", async () => {
+    const storage = { "github-enhanced-config": { sidebar: { allRepositories: ["Vercel"] } }, "ujc-owners": ["vercel"] }
+    const { menu } = await open({ body: header("vercel", "next.js"), path: "/vercel/next.js", storage })
+    expect(rows(menu)).toEqual(["Vercel"])
+    expect(menu.querySelector("[aria-current]").textContent).toBe("Vercel")
+  })
+
+  test("a pick closes the menu, so Back shows it closed", async () => {
+    const { menu } = await open({ storage: pins })
+    let closed = 0
+    // happy-dom has no popovers
+    menu.hidePopover = () => closed++
+    menu.querySelector("a").click()
+    expect(closed).toBe(1)
+  })
+
   test("a visit to a profile counts, a page that is no owner's does not", async () => {
     const meta = '<meta property="profile:username" content="shadcn">'
     expect((await open({ body: meta, path: "/Shadcn" })).recent()).toEqual(["shadcn"])

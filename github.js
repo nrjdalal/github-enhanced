@@ -652,8 +652,9 @@
   const RECENT = "ujc-owners"
   const recent = () => JSON.parse(localStorage.getItem(RECENT) ?? "[]")
   const pinned = () => (config.sidebar?.allRepositories?.length ? entries(config.sidebar.allRepositories) : [[login()]])
+  const isPinned = (owner) => pinned().some(([name]) => name.toLowerCase() === owner.toLowerCase())
   const visit = (owner) => {
-    if (recent()[0] === owner || pinned().some(([name]) => name === owner)) return
+    if (recent()[0] === owner || isPinned(owner)) return
     localStorage.setItem(RECENT, JSON.stringify([owner, ...recent().filter((name) => name !== owner)].slice(0, 20)))
   }
 
@@ -669,12 +670,12 @@
     if (!open) return
     const current = button.previousSibling.getAttribute("href").slice(1)
     const pins = pinned()
-    const others = recent().filter((owner) => !pins.some(([name]) => name === owner)).slice(0, 7)
+    const others = recent().filter((owner) => !isPinned(owner)).slice(0, 7)
     const rows = [...pins, ...others.map((owner) => [owner])].map(([owner, label]) => {
       const row = document.createElement("a")
       row.href = `/${owner}`
       row.append(avatar(owner), label ?? owner)
-      if (owner === current) {
+      if (owner.toLowerCase() === current.toLowerCase()) {
         row.setAttribute("aria-current", "true")
         row.insertAdjacentHTML("beforeend", `<svg class="octicon octicon-check" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${ICONS.check}</svg>`)
       }
@@ -683,6 +684,8 @@
     if (others.length) rows.splice(pins.length, 0, document.createElement("hr"))
     owners.replaceChildren(...rows)
   })
+  // The browser's Back shows the page as it was left, so a pick closes the menu
+  owners.addEventListener("click", () => owners.hidePopover())
 
   let hydration
   const ownerSwitch = () => {
