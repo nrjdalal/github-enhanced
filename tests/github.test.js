@@ -496,6 +496,14 @@ describe("GitHub's Switch repository menu", () => {
     expect(back).toEqual(["octo-org/l", "octo-org/b"])
   })
 
+  test("clearing a search that left the open repository out does not make it a recent one", async () => {
+    const { document, search, seen, type } = await open(letters("abcdefghijk", "c"), { recent: "c k a" })
+    document.body.insertAdjacentHTML("afterbegin", '<ol><li data-ujc-owner></li><li><a href="/octo-org/c">c</a></li></ol>')
+    await search("k", ["octo-org/k"])
+    await type("")
+    expect(seen()).toEqual(["k", "a"])
+  })
+
   test("a recent repository GitHub did not load has its icon, and its row is GitHub's own once it is there", async () => {
     const { document, list, seen, window } = await open(FIVE, { recent: "old" })
     const old = () => [...document.querySelectorAll("[data-id='octo-org/old']")]
