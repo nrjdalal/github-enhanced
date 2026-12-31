@@ -655,7 +655,9 @@
   const isPinned = (owner) => pinned().some(([name]) => name.toLowerCase() === owner.toLowerCase())
   const visit = (owner) => {
     if (recent()[0] === owner || isPinned(owner)) return
-    localStorage.setItem(RECENT, JSON.stringify([owner, ...recent().filter((name) => name !== owner)].slice(0, 20)))
+    try {
+      localStorage.setItem(RECENT, JSON.stringify([owner, ...recent().filter((name) => name !== owner)].slice(0, 20)))
+    } catch {}
   }
 
   const owners = document.createElement("div")

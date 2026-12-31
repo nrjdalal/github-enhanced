@@ -127,9 +127,11 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
 }
 
 /* As on GitHub's own repo: the name and its ▾ light up as one, and the ▾ once more under the pointer */
-li:has(> [data-ujc-switch]) > a {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+@media (min-width: 544px) {
+  li:has(> [data-ujc-switch]) > a {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
 }
 
 li:has(> :is(a, [data-ujc-switch]):hover, > [aria-expanded="true"]) > :is(a:has(+ [data-ujc-switch]), [data-ujc-switch]) {
@@ -172,6 +174,7 @@ li[data-ujc-owner]:not(:has(> [data-ujc-switch])) > a::after {
   position-area: block-end span-inline-end;
   inset: auto;
   min-width: 192px;
+  max-height: calc(100% - 12px);
   margin: 4px 0 0;
   padding: 8px;
   border: 0;

@@ -221,6 +221,17 @@ describe("the owner menu beside a repo's owner", () => {
     expect((await open({ body: header("settings"), path: "/settings" })).recent()).toEqual([])
   })
 
+  test("a full storage loses the visit alone, not the page's other parts", async () => {
+    const { caret, pass, window } = await open({ body: header("vercel", "next.js"), path: "/vercel/next.js", storage: pins })
+    caret.remove()
+    const setItem = () => {
+      throw new Error("QuotaExceededError")
+    }
+    Object.defineProperty(window, "localStorage", { value: { getItem: () => null, setItem } })
+    await pass()
+    expect(window.document.querySelector("[data-ujc-switch]")).not.toBeNull()
+  })
+
   test("the button waits for React, and only a repo's owner gets one", async () => {
     const waiting = await open({ hydrated: false })
     expect(waiting.li.hasAttribute("data-ujc-owner")).toBe(true)
