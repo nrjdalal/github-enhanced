@@ -779,7 +779,7 @@
     link.after(caret)
   }
 
-  // GitHub's Switch repository menu shows 10 rows, the 3 visited last, then A to Z; a search shows all it finds. Each row gets an eye that moves it into Hidden, a group at the bottom, closed until opened or searched
+  // GitHub's Switch repository menu shows up to 10 rows, the 3 visited last, then A to Z; a search shows all it finds. Each row gets an eye that moves it into Hidden, a group at the bottom, closed until opened or searched
   const HIDDEN = "ujc-hidden"
   const REPO = "li[role='option'][data-id*='/']"
   // Each hidden owner/name with its icon, for a row GitHub does not load
@@ -885,7 +885,17 @@
     } else if (busy || loading) loading = busy
     const list = panel.querySelector("ul[role='listbox']")
     const loaded = [...(list?.children ?? [])].filter((row) => !row.matches("[data-ujc-divider], [data-ujc-hidden], [data-ujc-unloaded]"))
-    if (!loaded.length || !loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) return
+    if (!loaded.length) return
+    if (!loaded.every((row) => row.matches(REPO) && iconOf(row) && labelOf(row)?.textContent === nameOf(row))) {
+      // A row it does not know may come after it changed the list, so all it added goes and all it hid shows
+      for (const node of list.querySelectorAll("[data-ujc-divider], [data-ujc-hidden], [data-ujc-unloaded]")) node.remove()
+      for (const eye of list.querySelectorAll("[data-ujc-hide]")) {
+        eye.parentElement.hidden = false
+        eye.remove()
+      }
+      delete list.querySelector
+      return
+    }
     // GitHub also speaks the active row's name, but reads it by position in its own order, which names another repository; the browser speaks the right one by itself
     list.querySelector = (selector) => (selector === "[data-is-active-descendant]" ? null : Element.prototype.querySelector.call(list, selector))
     const kept = hidden()
@@ -912,7 +922,7 @@
     const shown = rest.filter((_, i) => i === at || i < (at < room ? room : room - 1))
     const cut = rest.filter((row) => !shown.includes(row))
     const added = rows.some((row) => !row.querySelector("[data-ujc-hide]"))
-    // In the order they read, in which GitHub's arrow keys take the rows that show again
+    // In the order they read, since GitHub's arrow keys take rows in the order they show again
     for (const row of [...top, ...shown, ...cut, ...away]) {
       const isAway = away.includes(row)
       const label = `${isAway ? "Show" : "Hide"} ${nameOf(row)}`

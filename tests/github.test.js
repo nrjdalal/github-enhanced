@@ -309,7 +309,8 @@ describe("the owner menu beside a repo's owner", () => {
 
   test("a repository GitHub answers with 404 is no longer kept", async () => {
     const storage = { "ujc-owners": ["vercel"], "ujc-repositories": repos("vercel/gone", "vercel/next.js") }
-    const { pass, visited, window } = await open({ body: "", path: "/vercel/gone", storage })
+    // The page's first address counts, not one it moved to since
+    const { pass, visited, window } = await open({ body: "", path: "/vercel/next.js", storage })
     const answer = (responseStatus) => (window.performance.getEntriesByType = () => [{ name: "https://github.com/vercel/gone?tab=readme", responseStatus }])
     answer(200)
     await pass()
@@ -451,7 +452,7 @@ describe("GitHub's Switch repository menu", () => {
     ["26, the current one past the cut", "abcdefghijklmnopqrstuvwxyz", "x", "x z b m", "z b m - a c d e f g x*"],
     ["26, none visited, the current one past the cut", "abcdefghijklmnopqrstuvwxyz", "x", "", "a b c d e f g h i x*"],
     ["3 visited that GitHub did not load", "abcdefghijk", "c", "x y z", "x y z - a b c* d e f g"],
-  ])("with %s, shows the 3 visited last, then A to Z, 10 in all", async (_, names, current, recent, expected) => {
+  ])("with %s, shows the 3 visited last, then A to Z, 10 at most", async (_, names, current, recent, expected) => {
     const { errors, list, seen } = await open(letters(names, current), { recent })
     expect(seen().join(" ")).toBe(expected)
     // GitHub's rows all stay in its list, for React
@@ -460,7 +461,8 @@ describe("GitHub's Switch repository menu", () => {
   })
 
   test("a hidden repository takes no recent place, and takes it again once shown", async () => {
-    const { eye, flip, seen } = await open(letters("abcdefghijk", "c"), { recent: "k a e b" })
+    const { document, eye, flip, seen } = await open(letters("abcdefghijk", "c"), { recent: "k a e b" })
+    expect(document.querySelector("[data-ujc-divider]").getAttribute("aria-hidden")).toBe("true")
     await eye("Hide a")
     expect(seen().join(" ")).toBe("k e b - c* d f g h i j Hidden 1")
     await flip()
@@ -484,6 +486,16 @@ describe("GitHub's Switch repository menu", () => {
     expect(seen().join(" ")).toBe("k z - a c d e f g h l* Hidden 1")
   })
 
+  test("the rows a search shows again come back in the order they read, which GitHub's arrow keys follow", async () => {
+    const { list, type, window } = await open(letters("abcdefghijkl", "a"), { kept: { "octo-org/b": "<svg></svg>" } })
+    const back = []
+    new window.MutationObserver((records) => {
+      for (const { target } of records) if (!target.hidden) back.push(target.getAttribute("data-id"))
+    }).observe(list, { attributeFilter: ["hidden"], subtree: true })
+    await type("b")
+    expect(back).toEqual(["octo-org/l", "octo-org/b"])
+  })
+
   test("a recent repository GitHub did not load has its icon, and its row is GitHub's own once it is there", async () => {
     const { document, list, seen, window } = await open(FIVE, { recent: "old" })
     const old = () => [...document.querySelectorAll("[data-id='octo-org/old']")]
@@ -499,6 +511,22 @@ describe("GitHub's Switch repository menu", () => {
     await settle()
     expect(old().map((li) => li.hasAttribute("data-ujc-unloaded"))).toEqual([false])
     expect(seen()).toEqual(["old", "-", "api-server", "changelog", "cli*", "Docs", "website"])
+  })
+
+  test.each([
+    ["while GitHub loads the rest", [FIVE[0]], ["cli*"]],
+    ["in a list already cut", letters("abcdefghijkl", "a"), [..."abcdefghijkl"].map((name) => (name === "a" ? "a*" : name))],
+  ])("a row the script does not know that comes %s takes out all the script added", async (_, rows, names) => {
+    const { document, errors, list, seen } = await open(rows, { kept: { "octo-org/old": "<svg></svg>" }, recent: "website Docs" })
+    expect(seen()).toContain("-")
+    list.insertAdjacentHTML("beforeend", row("octo-org/changelog").replace(">changelog<", ">Change log<") + row("octo-org/website"))
+    await settle()
+    expect(seen().sort()).toEqual([...names, "Change log", "website"].sort())
+    expect(document.querySelector("[data-ujc-divider], [data-ujc-hidden], [data-ujc-hide], [data-ujc-unloaded]")).toBeNull()
+    // GitHub's own lookup of the active row works again too
+    list.firstElementChild.setAttribute("data-is-active-descendant", "")
+    expect(list.querySelector("[data-is-active-descendant]")).toBe(list.firstElementChild)
+    expect(errors).toEqual([])
   })
 
   test("what another tab opens or hides shows here at once", async () => {
