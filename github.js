@@ -872,6 +872,8 @@
     else {
       if (!group) list.append((group = hiddenGroup()))
       group.firstElementChild.setAttribute("aria-expanded", opened)
+      // In a search it is a heading that the arrow keys skip, so Enter opens the repository found
+      group.firstElementChild.disabled = searching
       const count = group.querySelector("span")
       if (count.textContent !== `${found.length}`) count.textContent = found.length
     }

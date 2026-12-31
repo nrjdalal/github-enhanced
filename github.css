@@ -266,7 +266,11 @@ li:has(> [data-ujc-hide]) [data-component="ActionList.Item.Label"] {
   cursor: pointer;
 }
 
-[data-ujc-hidden] > button:is(:hover, [data-is-active-descendant]) {
+[data-ujc-hidden] > button:disabled {
+  cursor: default;
+}
+
+[data-ujc-hidden] > button:enabled:is(:hover, [data-is-active-descendant]) {
   background-color: var(--control-transparent-bgColor-hover);
 }
 
