@@ -8,11 +8,11 @@ const DAY = 24 * HOUR
 const STAMP = new Intl.DateTimeFormat("en-AE", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 
 // Runs the content script on a page holding this body, as github.com's home page does
-const load = (body, { path = "/", storage = {}, idle } = {}) => {
+const load = (body, { path = "/", storage = {}, idle, user = "octocat" } = {}) => {
   const window = new Window({ url: `https://github.com${path}` })
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, JSON.stringify(value))
   window.requestIdleCallback = idle ?? (() => {})
-  window.document.head.innerHTML = '<meta name="user-login" content="octocat">'
+  window.document.head.innerHTML = `<meta name="user-login" content="${user}">`
   window.document.body.innerHTML = body
   const ticks = []
   window.setInterval = (tick) => ticks.push(tick)
@@ -147,5 +147,161 @@ describe.each(["/", "/feed"])("on %s", (path) => {
     const { window } = load("", { path, idle: () => queued++ })
     window.dispatchEvent(new window.Event("load"))
     expect(queued).toBe(1)
+  })
+})
+
+describe("the account menu beside a repo's owner", () => {
+  const header = (owner, repo) =>
+    `<header class="GlobalNav"><nav aria-label="Breadcrumbs"><ol><li><a href="/${owner}">${owner}</a></li>${repo ? `<li><a href="/${owner}/${repo}">${repo}</a></li>` : ""}</ol></nav></header>`
+  // GitHub's answers by path; React has taken over the header, which it marks on each node
+  const open = async (answers = {}, { storage, hydrated = true, user, body = header("octocat", "hello") } = {}) => {
+    const page = load(body, { path: "/octocat/hello", storage, user })
+    const calls = []
+    page.window.fetch = async (path, init = {}) => {
+      calls.push([init.method ?? "GET", path, init.body && Object.fromEntries(init.body)])
+      if (!(path in answers)) throw new TypeError("Failed to fetch")
+      return { json: async () => answers[path] }
+    }
+    const went = []
+    page.window.location.reload = () => went.push("reload")
+    page.window.location.assign = (url) => went.push(url)
+    const li = page.document.querySelector("li")
+    if (hydrated) li.__reactFiber$test = {}
+    li.append(page.document.createTextNode(""))
+    await Bun.sleep(40)
+    const caret = page.document.querySelector("[data-ujc-switch]")
+    const menu = page.document.querySelector("[data-ujc-accounts]")
+    if (menu) {
+      // happy-dom has no popovers
+      menu.hidePopover = () => {}
+      const event = new page.window.Event("beforetoggle")
+      event.newState = "open"
+      menu.dispatchEvent(event)
+      await Bun.sleep(0)
+    }
+    const pick = async (name) => {
+      ;[...menu.querySelectorAll("button")].find((row) => row.textContent === name).click()
+      await Bun.sleep(5)
+    }
+    // Any change in the page runs the script's next pass
+    const pass = async () => {
+      page.document.body.append(page.document.createElement("i"))
+      await Bun.sleep(40)
+    }
+    return { calls, caret, li, menu, pass, pick, went, window: page.window }
+  }
+  const PANEL = "/_side-panels/user.json"
+  const stashed = { [PANEL]: { stashedAccounts: [{ login: "hubot", userSessionId: 7 }, { login: "monalisa", userSessionId: null }] } }
+  const names = (menu) => [...menu.children].map((row) => row.textContent)
+
+  test("lists you first, then the other signed-in accounts, then Add account", async () => {
+    const { menu } = await open(stashed)
+    expect(names(menu)).toEqual(["octocat", "hubot", "monalisa", "Add account"])
+    expect(menu.querySelector("[aria-current]").textContent).toBe("octocat")
+    expect(new URL(menu.querySelector("a").href, "https://github.com").search).toBe(`?add_account=1&return_to=${encodeURIComponent("https://github.com/octocat/hello")}`)
+  })
+
+  test("a pick switches to that account and loads the page again", async () => {
+    const { calls, pick, went } = await open({ ...stashed, "/switch_account": { success: true } })
+    await pick("hubot")
+    expect(calls).toEqual([["GET", PANEL, undefined], ["POST", "/switch_account", { user_session_id: "7", from: "nav_panel" }]])
+    expect(went).toEqual(["reload"])
+  })
+
+  test("an account whose session ended goes to its sign-in page", async () => {
+    const { calls, pick, went } = await open(stashed)
+    await pick("monalisa")
+    expect(calls).toHaveLength(1)
+    expect(went).toEqual([`/login?add_account=1&login=monalisa&return_to=${encodeURIComponent("https://github.com/octocat/hello")}`])
+  })
+
+  test("an account behind single sign-on goes where GitHub sends it, over https alone", async () => {
+    for (const [redirect_to, to] of [["https://sso.example.com/x", "https://sso.example.com/x"], ["javascript:alert(1)", expect.stringContaining("/login?add_account=1&login=hubot")]]) {
+      const { pick, went } = await open({ ...stashed, "/switch_account": { redirect_to } })
+      await pick("hubot")
+      expect(went).toEqual([to])
+    }
+  })
+
+  test("with no answer from GitHub, the last known accounts still show and lead to sign-in", async () => {
+    const { menu, pick, went } = await open({}, { storage: { "ujc-accounts": ["octocat", "hubot"] } })
+    expect(names(menu)).toEqual(["octocat", "hubot", "Add account"])
+    await pick("hubot")
+    expect(went[0]).toStartWith("/login?add_account=1&login=hubot")
+  })
+
+  test("the button waits for React, and only a repo's owner gets one", async () => {
+    const waiting = await open(stashed, { hydrated: false })
+    expect(waiting.li.hasAttribute("data-ujc-owner")).toBe(true)
+    expect(waiting.caret).toBeNull()
+    const profile = await open(stashed, { body: header("octocat") })
+    expect(profile.li.hasAttribute("data-ujc-owner")).toBe(false)
+    expect(profile.caret).toBeNull()
+    const signedOut = await open(stashed, { user: "" })
+    expect(signedOut.li.hasAttribute("data-ujc-owner")).toBe(false)
+    expect(signedOut.caret).toBeNull()
+  })
+
+  test("one button stays right after the owner's link, and goes when the row is no longer a repo's", async () => {
+    const { caret, li, pass, window } = await open(stashed)
+    await pass()
+    expect([...li.querySelectorAll("[data-ujc-switch]")]).toEqual([caret])
+    li.prepend(caret)
+    await pass()
+    expect(caret.previousSibling).toBe(li.querySelector("a"))
+    li.nextElementSibling.remove()
+    await pass()
+    expect(window.document.querySelector("[data-ujc-switch]")).toBeNull()
+    expect(li.hasAttribute("data-ujc-owner")).toBe(false)
+  })
+
+  test("the names are kept, yours too, and GitHub is asked once", async () => {
+    const { calls, caret, window } = await open(stashed)
+    expect(JSON.parse(window.localStorage.getItem("ujc-accounts"))).toEqual(["octocat", "hubot", "monalisa"])
+    for (const _ of [1, 2]) caret.dispatchEvent(new window.Event("pointerenter"))
+    expect(calls).toHaveLength(1)
+  })
+
+  test.each([
+    ["fails", {}],
+    ["is null", { "/switch_account": null }],
+    ["is a plain no", { "/switch_account": {} }],
+    ["holds an address that is no text", { "/switch_account": { redirect_to: 7 } }],
+  ])("a switch whose answer %s leads to sign-in", async (_, answer) => {
+    const { pick, went } = await open({ ...stashed, ...answer })
+    await pick("hubot")
+    expect(went).toEqual([expect.stringContaining("/login?add_account=1&login=hubot")])
+  })
+
+  test("a second pick sends nothing until the menu opens again", async () => {
+    const { calls, menu, pick, window } = await open({ ...stashed, "/switch_account": { success: true } })
+    await pick("hubot")
+    await pick("hubot")
+    expect(calls).toHaveLength(2)
+    menu.dispatchEvent(Object.assign(new window.Event("beforetoggle"), { newState: "open" }))
+    await pick("hubot")
+    expect(calls).toHaveLength(3)
+  })
+
+  test("the menu closes before the page leaves for sign-in", async () => {
+    const { menu, pick, went } = await open(stashed)
+    menu.hidePopover = () => went.push("closed")
+    await pick("monalisa")
+    expect(went).toEqual(["closed", expect.stringContaining("/login?")])
+  })
+
+  test("an account with no name is left out", async () => {
+    const { menu } = await open({ [PANEL]: { stashedAccounts: [{ userSessionId: 3 }, { login: "hubot", userSessionId: 7 }] } })
+    expect(names(menu)).toEqual(["octocat", "hubot", "Add account"])
+  })
+
+  test("the focus stays on its row when GitHub's list arrives", async () => {
+    const { menu, window } = await open({}, { storage: { "ujc-accounts": ["hubot"] } })
+    window.fetch = async () => ({ json: async () => stashed[PANEL] })
+    menu.querySelector("a").focus()
+    window.document.querySelector("[data-ujc-switch]").dispatchEvent(new window.Event("pointerenter"))
+    await Bun.sleep(5)
+    expect(names(menu)).toEqual(["octocat", "hubot", "monalisa", "Add account"])
+    expect(window.document.activeElement).toBe(menu.querySelector("a"))
   })
 })
